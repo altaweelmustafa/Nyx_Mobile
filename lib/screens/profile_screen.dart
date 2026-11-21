@@ -60,7 +60,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         final tracks = await _playlistRepo.getTracks(p.id);
         return MapEntry(
           p.id,
-          tracks.isNotEmpty ? tracks.first.thumbnailPath : null,
+          p.coverUrl ?? (tracks.isNotEmpty ? tracks.first.thumbnailPath : null),
         );
       }),
     );

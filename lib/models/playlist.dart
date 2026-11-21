@@ -18,6 +18,10 @@ class Playlist {
   /// artist-snapshot playlist, which never syncs.
   final String? serverId;
 
+  /// Playlist artwork set on the server (orc's optional `cover_path`), as a
+  /// full URL. Null means "use the first track's cover", as before.
+  final String? coverUrl;
+
   const Playlist({
     required this.id,
     required this.name,
@@ -26,6 +30,7 @@ class Playlist {
     this.liked = false,
     this.sourceArtist,
     this.serverId,
+    this.coverUrl,
   });
 
   bool get isLocked => sourceArtist != null;
@@ -39,6 +44,7 @@ class Playlist {
     liked: (map['liked'] as int) != 0,
     sourceArtist: map['source_artist'] as String?,
     serverId: map['server_id'] as String?,
+    coverUrl: map['cover_url'] as String?,
   );
 
   Playlist copyWith({bool? liked}) => Playlist(
@@ -49,5 +55,6 @@ class Playlist {
     liked: liked ?? this.liked,
     sourceArtist: sourceArtist,
     serverId: serverId,
+    coverUrl: coverUrl,
   );
 }

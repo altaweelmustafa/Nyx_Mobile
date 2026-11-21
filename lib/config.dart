@@ -11,6 +11,10 @@ String get kDefaultServerUrl => kIsWeb ? Uri.base.origin : kHomelabServerUrl;
 /// library's track URLs.
 const kHomelabServerUrl = 'http://100.105.90.110:8086';
 
+/// Public address of the Nyx web build (deploy/web), used for playlist embed
+/// links: <kNyxWebUrl>/embed/playlist/<serverId> (see web/embed).
+const kNyxWebUrl = 'http://nyx.home.arpa';
+
 /// Web only: a copy of the desktop library (liked songs, playlists, profile),
 /// put on the server by scripts/publish_library.sh. A fresh web install
 /// starts from it; Sync Library can restore it again later.

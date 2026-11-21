@@ -268,6 +268,17 @@ class PlaylistRepository {
     return (await getByServerId(serverId))!;
   }
 
+  Future<void> updateCover(String playlistId, String? coverUrl) async {
+    final db = await AppDatabase.instance.database;
+    await db.update(
+      'playlists',
+      {'cover_url': coverUrl},
+      where: 'id = ?',
+      whereArgs: [int.parse(playlistId)],
+    );
+    LibraryService.instance.notifyChanged();
+  }
+
   Future<void> updateName(String playlistId, String name) async {
     final db = await AppDatabase.instance.database;
     await db.update(

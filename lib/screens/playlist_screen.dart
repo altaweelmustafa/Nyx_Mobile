@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
+import '../config.dart';
 import '../theme/app_theme.dart';
 import '../models/playlist.dart';
 import '../models/track.dart';
@@ -125,6 +127,13 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
             ShareParams(text: 'Check out my playlist "$_name" on Nyx'),
           ),
         ),
+        // Only server-synced playlists have an id the embed page can load.
+        if (widget.playlist.isShared)
+          SheetOption(
+            icon: Icons.code,
+            label: 'Copy Embed Code',
+            onTap: _copyEmbedCode,
+          ),
         if (!_locked)
           SheetOption(
             icon: _liked ? Icons.playlist_remove : Icons.playlist_add_check,
@@ -145,6 +154,19 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
         ),
       ],
     );
+  }
+
+  /// Copies an <iframe> snippet for web/embed -- a Spotify-style player of
+  /// this playlist that any page on the tailnet can drop in.
+  Future<void> _copyEmbedCode() async {
+    final src = '$kNyxWebUrl/embed/playlist/${widget.playlist.serverId}';
+    final title = _name.replaceAll('"', '&quot;');
+    final code = '<iframe src="$src" width="100%" height="560" frameborder="0" '
+        'allow="autoplay; encrypted-media" loading="lazy" '
+        'style="border-radius:12px" title="$title on Nyx"></iframe>';
+    await Clipboard.setData(ClipboardData(text: code));
+    if (!mounted) return;
+    NyxToast.show(context, 'Embed code copied', icon: Icons.code);
   }
 
   Future<void> _renamePlaylist() async {
@@ -264,7 +286,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
               subtitle: _locked
                   ? '${_tracks.length} TRACKS · SAVED FROM ARTIST'
                   : '${_tracks.length} TRACKS',
-              thumbnailPath: _tracks.isNotEmpty ? _tracks.first.thumbnailPath : null,
+              thumbnailPath: widget.playlist.coverUrl ??
+                  (_tracks.isNotEmpty ? _tracks.first.thumbnailPath : null),
               onPlayAll: _tracks.isEmpty
                   ? null
                   : () => handleTrackTap(context, _tracks, 0, isPersonalPlaylist: true),

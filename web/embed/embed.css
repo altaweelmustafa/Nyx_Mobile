@@ -1,0 +1,142 @@
+/* ==========================================================
+   Nyx playlist embed. Colours come from the playlist cover the
+   same way the app tints its screens (ArtworkColorService):
+   dominant colour -> tuned into a readable dark background.
+   ========================================================== */
+@font-face { font-family: "IBM Plex Sans"; src: url("/assets/assets/fonts/ibm-plex-sans/complete/ttf/IBM%2520Plex%2520Sans%2520Var-Roman.ttf") format("truetype"); font-weight: 100 700; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("/assets/assets/fonts/ibm-plex-mono/fonts/complete/ttf/IBMPlexMono-Medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("/assets/assets/fonts/ibm-plex-mono/fonts/complete/ttf/IBMPlexMono-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: swap; }
+
+html, body { margin: 0; height: 100%; background: transparent; }
+body { overflow: hidden; }
+.nyx-embed {
+  --nyx-pink: #e86fc6;          /* Nyx accent (AppColors.accent #F19EDC), deepened for white icons */
+  --nyx-pink-2: #f19edc;
+  /* Defaults = the app's own background; embed.js replaces these with
+     colours taken from the playlist cover (or the playlist's "color"). */
+  --nyx-bg: #111111;
+  --nyx-tint: #222222;
+  --nyx-text: #ffffff;
+  --nyx-dim: rgba(255, 255, 255, .7);
+  --nyx-faint: rgba(255, 255, 255, .45);
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  overflow: hidden;
+  color: var(--nyx-text);
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  text-align: left;
+  letter-spacing: 0;
+  background: var(--nyx-bg);
+  transition: background-color .8s ease;
+}
+.nyx-embed * { box-sizing: border-box; }
+.nyx-embed button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+
+/* ---------- header ---------- */
+.nyx-head { display: flex; gap: 18px; padding: 18px 18px 12px; align-items: flex-end; }
+.nyx-cover {
+  flex: none; width: 128px; height: 128px; border-radius: 8px; object-fit: cover;
+  box-shadow: 0 8px 28px rgba(0,0,0,.55);
+  transition: transform .4s ease;
+}
+.nyx-embed.playing .nyx-cover { animation: nyx-breathe 4s ease-in-out infinite; }
+@keyframes nyx-breathe { 50% { transform: scale(1.035); box-shadow: 0 10px 40px rgba(232,111,198,.35); } }
+.nyx-meta { min-width: 0; flex: 1; }
+.nyx-brand { display: flex; align-items: center; gap: 6px; justify-content: flex-end; margin-bottom: 18px;
+  font-family: "IBM Plex Mono", monospace; font-weight: 600; font-size: 13px; color: var(--nyx-text); text-decoration: none; }
+.nyx-brand img { width: 22px; height: 22px; }
+.nyx-kind { font-family: "IBM Plex Mono", monospace; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--nyx-dim); }
+.nyx-title { margin: 2px 0 4px; font-size: clamp(18px, 3.4vw, 24px); font-weight: 700; line-height: 1.2;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nyx-owner { font-size: 13px; color: var(--nyx-dim); }
+.nyx-status { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--nyx-dim); }
+.nyx-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--nyx-pink); box-shadow: 0 0 0 0 rgba(232,111,198,.7); animation: nyx-ping 1.6s infinite; }
+.nyx-status.done .nyx-dot { animation: none; background: #4ade80; }
+@keyframes nyx-ping { 70% { box-shadow: 0 0 0 8px rgba(232,111,198,0); } 100% { box-shadow: 0 0 0 0 rgba(232,111,198,0); } }
+.nyx-dl { height: 3px; border-radius: 2px; background: rgba(255,255,255,.14); margin-top: 8px; overflow: hidden; }
+.nyx-dl > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--nyx-pink), var(--nyx-pink-2)); transition: width .8s ease; }
+
+/* ---------- player ---------- */
+.nyx-player { padding: 4px 18px 12px; }
+.nyx-now { display: flex; align-items: center; gap: 12px; min-height: 40px; }
+.nyx-now-text { flex: 1; min-width: 0; }
+.nyx-now-title { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nyx-now-artist { font-size: 12px; color: var(--nyx-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nyx-ctrl { display: flex; align-items: center; gap: 10px; }
+.nyx-ctrl .ic { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; opacity: .85; transition: opacity .2s, transform .2s, background .2s; }
+.nyx-ctrl .ic:hover { opacity: 1; transform: scale(1.08); background: rgba(255,255,255,.08); }
+.nyx-ctrl .ic.on { color: var(--nyx-pink-2); opacity: 1; }
+.nyx-ctrl svg { width: 18px; height: 18px; fill: currentColor; }
+.nyx-play {
+  width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--nyx-pink); color: #fff !important; box-shadow: 0 6px 20px rgba(232,111,198,.45);
+  transition: transform .2s, background .2s;
+}
+.nyx-play:hover { transform: scale(1.07); background: var(--nyx-pink-2); }
+.nyx-play svg { width: 20px; height: 20px; fill: #fff; }
+.nyx-seek { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--nyx-dim); }
+.nyx-bar { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.18); position: relative; cursor: pointer; }
+.nyx-bar > div { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 2px; background: #fff; }
+.nyx-bar:hover > div { background: var(--nyx-pink); }
+.nyx-bar > div::after { content: ""; position: absolute; right: -6px; top: -4px; width: 12px; height: 12px; border-radius: 50%; background: #fff; opacity: 0; transition: opacity .2s; }
+.nyx-bar:hover > div::after { opacity: 1; }
+
+/* ---------- synced lyrics ---------- */
+.nyx-lyrics { height: 0; overflow: hidden; transition: height .45s ease; text-align: center; }
+.nyx-lyrics.open { height: 132px; }
+.nyx-lyrics-inner { padding: 10px 18px; display: flex; flex-direction: column; justify-content: center; height: 132px; gap: 4px; }
+.nyx-lyrics p { margin: 0; line-height: 1.35; transition: all .35s ease; }
+.nyx-ly-prev, .nyx-ly-next { font-size: 13px; color: var(--nyx-faint); }
+.nyx-ly-cur { font-size: 19px; font-weight: 700; color: #fff; text-shadow: 0 0 18px rgba(232,111,198,.55); }
+.nyx-ly-cur.swap { animation: nyx-ly-in .45s ease; }
+@keyframes nyx-ly-in { from { opacity: 0; transform: translateY(10px); } }
+
+/* ---------- track list ---------- */
+.nyx-list { list-style: none; margin: 0; padding: 4px 8px 8px; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.25) transparent; }
+.nyx-row {
+  display: grid; grid-template-columns: 26px 38px 1fr auto; align-items: center; gap: 10px;
+  padding: 6px 10px; border-radius: 6px; cursor: pointer; transition: background .2s;
+  animation: nyx-row-in .4s ease both; animation-delay: calc(var(--n, 0) * 12ms);
+}
+@keyframes nyx-row-in { from { opacity: 0; transform: translateX(-8px); } }
+.nyx-row:hover { background: var(--nyx-tint); }
+.nyx-row.current { background: rgba(232,111,198,.16); }
+.nyx-row.current .nyx-row-title { color: var(--nyx-pink-2); }
+.nyx-row.pending { cursor: default; }
+.nyx-row.pending > *:not(.nyx-row-right) { opacity: .42; }
+.nyx-row.pending:hover { background: none; }
+.nyx-row.fresh { animation: nyx-fresh 1.6s ease; }
+@keyframes nyx-fresh { 0% { background: rgba(232,111,198,.45); } 100% { background: transparent; } }
+.nyx-num { font-family: "IBM Plex Mono", monospace; font-size: 12px; color: var(--nyx-faint); text-align: right; }
+.nyx-thumb { width: 38px; height: 38px; border-radius: 4px; object-fit: cover; background: rgba(255,255,255,.08); }
+.nyx-row-text { min-width: 0; }
+.nyx-row-title { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nyx-row-artist { font-size: 12px; color: var(--nyx-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nyx-row-right { font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--nyx-faint); white-space: nowrap; }
+.nyx-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(232,111,198,.45); color: var(--nyx-pink-2); }
+.nyx-chip i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; border-top-color: transparent; animation: nyx-spin .9s linear infinite; }
+@keyframes nyx-spin { to { transform: rotate(360deg); } }
+.nyx-eq { display: inline-flex; gap: 2px; height: 12px; align-items: flex-end; }
+.nyx-eq b { width: 3px; background: var(--nyx-pink-2); animation: nyx-eq .9s ease-in-out infinite; }
+.nyx-eq b:nth-child(2) { animation-delay: -.3s; } .nyx-eq b:nth-child(3) { animation-delay: -.6s; }
+@keyframes nyx-eq { 0%,100% { height: 3px; } 50% { height: 12px; } }
+.nyx-embed:not(.playing) .nyx-eq b { animation-play-state: paused; }
+
+.nyx-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 18px 14px; font-size: 12px; color: var(--nyx-faint); border-top: 1px solid rgba(255,255,255,.08); }
+.nyx-foot a { color: var(--nyx-dim); text-decoration: none; font-weight: 600; }
+.nyx-foot a:hover { color: var(--nyx-pink-2); }
+.nyx-error { padding: 22px 18px; text-align: center; color: var(--nyx-dim); font-size: 14px; }
+
+@media (max-width: 520px) {
+  .nyx-head { gap: 12px; padding: 14px 14px 10px; }
+  .nyx-cover { width: 92px; height: 92px; }
+  .nyx-brand { margin-bottom: 8px; }
+  .nyx-player { padding: 4px 14px 10px; }
+  .nyx-row { grid-template-columns: 20px 34px 1fr auto; gap: 8px; padding: 6px 6px; }
+  .nyx-thumb { width: 34px; height: 34px; }
+  .nyx-ctrl { gap: 4px; }
+}

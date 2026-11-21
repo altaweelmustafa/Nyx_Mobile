@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nyx Embed</title>
+<!--
+  Nyx playlist embed -- a lightweight, Spotify-style player for a shared
+  (server-synced) playlist, meant to live in an <iframe> on other pages:
+
+    <iframe src="http://nyx.home.arpa/embed/playlist/<serverId>"
+            width="100%" height="560" frameborder="0" allow="autoplay"></iframe>
+
+  Copied into the web build as-is (everything under web/ is), and routed by
+  deploy/web/nginx.conf's /embed/ location. Plain HTML/JS on purpose: the
+  Flutter bundle is far too heavy to boot inside an iframe.
+
+  Query params:  ?theme=0  plain Nyx background instead of the cover colour
+-->
+<link rel="icon" href="/favicon.png">
+<link rel="stylesheet" href="/embed/embed.css">
+</head>
+<body>
+  <div id="nyx-embed" class="nyx-embed"></div>
+  <script src="/embed/embed.js"></script>
+</body>
+</html>

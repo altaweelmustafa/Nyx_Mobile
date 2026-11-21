@@ -152,6 +152,12 @@ class AppDatabase {
     if (!hasServerId) {
       await db.execute('ALTER TABLE playlists ADD COLUMN server_id TEXT');
     }
+    // Server-set playlist artwork (orc playlist entry's `cover_path`, stored
+    // as a full URL); pulled by PlaylistSyncService. Null = first track's art.
+    final hasCoverUrl = playlistColumns.any((c) => c['name'] == 'cover_url');
+    if (!hasCoverUrl) {
+      await db.execute('ALTER TABLE playlists ADD COLUMN cover_url TEXT');
+    }
 
     final trackColumns = await db.rawQuery("PRAGMA table_info('tracks')");
     final trackColumnNames = trackColumns.map((c) => c['name']).toSet();
@@ -304,6 +310,7 @@ class AppDatabase {
         liked         INTEGER NOT NULL DEFAULT 1,
         source_artist TEXT,
         server_id     TEXT,
+        cover_url     TEXT,
         created_at    INTEGER NOT NULL
       )
     ''');

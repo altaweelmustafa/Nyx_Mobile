@@ -144,6 +144,11 @@ class PlaylistSyncService {
       if (local.name != name) {
         await _playlistRepo.updateName(local.id, name);
       }
+      final coverPath = entry['cover_path'] as String?;
+      final coverUrl = coverPath != null ? '$url/assets/$coverPath' : null;
+      if (local.coverUrl != coverUrl) {
+        await _playlistRepo.updateCover(local.id, coverUrl);
+      }
 
       final localTrackIds = <String>[];
       for (final slug in slugs) {
