@@ -53,12 +53,6 @@ body { overflow: hidden; }
 .nyx-title { margin: 2px 0 4px; font-size: clamp(18px, 3.4vw, 24px); font-weight: 700; line-height: 1.2;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nyx-owner { font-size: 13px; color: var(--nyx-dim); }
-.nyx-status { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--nyx-dim); }
-.nyx-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--nyx-pink); box-shadow: 0 0 0 0 rgba(232,111,198,.7); animation: nyx-ping 1.6s infinite; }
-.nyx-status.done .nyx-dot { animation: none; background: #4ade80; }
-@keyframes nyx-ping { 70% { box-shadow: 0 0 0 8px rgba(232,111,198,0); } 100% { box-shadow: 0 0 0 0 rgba(232,111,198,0); } }
-.nyx-dl { height: 3px; border-radius: 2px; background: rgba(255,255,255,.14); margin-top: 8px; overflow: hidden; }
-.nyx-dl > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--nyx-pink), var(--nyx-pink-2)); transition: width .8s ease; }
 
 /* ---------- player ---------- */
 .nyx-player { padding: 4px 18px 12px; }
@@ -106,9 +100,6 @@ body { overflow: hidden; }
 .nyx-row:hover { background: var(--nyx-tint); }
 .nyx-row.current { background: rgba(232,111,198,.16); }
 .nyx-row.current .nyx-row-title { color: var(--nyx-pink-2); }
-.nyx-row.pending { cursor: default; }
-.nyx-row.pending > *:not(.nyx-row-right) { opacity: .42; }
-.nyx-row.pending:hover { background: none; }
 .nyx-row.fresh { animation: nyx-fresh 1.6s ease; }
 @keyframes nyx-fresh { 0% { background: rgba(232,111,198,.45); } 100% { background: transparent; } }
 .nyx-num { font-family: "IBM Plex Mono", monospace; font-size: 12px; color: var(--nyx-faint); text-align: right; }
@@ -117,9 +108,6 @@ body { overflow: hidden; }
 .nyx-row-title { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nyx-row-artist { font-size: 12px; color: var(--nyx-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nyx-row-right { font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--nyx-faint); white-space: nowrap; }
-.nyx-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(232,111,198,.45); color: var(--nyx-pink-2); }
-.nyx-chip i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; border-top-color: transparent; animation: nyx-spin .9s linear infinite; }
-@keyframes nyx-spin { to { transform: rotate(360deg); } }
 .nyx-eq { display: inline-flex; gap: 2px; height: 12px; align-items: flex-end; }
 .nyx-eq b { width: 3px; background: var(--nyx-pink-2); animation: nyx-eq .9s ease-in-out infinite; }
 .nyx-eq b:nth-child(2) { animation-delay: -.3s; } .nyx-eq b:nth-child(3) { animation-delay: -.6s; }

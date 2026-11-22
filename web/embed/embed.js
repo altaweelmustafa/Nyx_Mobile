@@ -12,9 +12,6 @@
      cover_path  "images/playlists/<id>.jpg"  playlist artwork under NYX_ROOT
      color       "#101840"                    exact background colour
      owner       "piper♡"                     shown under the title
-     pending     [{title, artist, position}]  songs still being imported;
-                                              shown greyed "in queue" at that
-                                              position until they land
 
    Talks to the embedding page with postMessage:
      {source:"nyx-embed", type:"play"|"pause"|"track", track?}
@@ -105,9 +102,7 @@
         <a class="nyx-brand" href="/" target="_blank" rel="noopener"><img src="/icons/Icon-192.png" alt="">Nyx</a>
         <div class="nyx-kind">Playlist</div>
         <div class="nyx-title">…</div>
-        <div class="nyx-owner"></div>
-        <div class="nyx-status"><span class="nyx-dot"></span><span class="nyx-status-text">Connecting to Nyx…</span></div>
-        <div class="nyx-dl"><div></div></div>
+        <div class="nyx-owner">Connecting to Nyx…</div>
       </div>
     </div>
     <div class="nyx-player">
@@ -125,7 +120,7 @@
     </div>
     <div class="nyx-lyrics"><div class="nyx-lyrics-inner"><p class="nyx-ly-prev"></p><p class="nyx-ly-cur">♪</p><p class="nyx-ly-next"></p></div></div>
     <ol class="nyx-list"></ol>
-    <div class="nyx-foot"><span class="nyx-count"></span><a href="/" target="_blank" rel="noopener">Open in Nyx ↗</a></div>`;
+    <div class="nyx-foot"><span></span><a href="/" target="_blank" rel="noopener">Open in Nyx ↗</a></div>`;
 
   const q = (s) => root.querySelector(s);
   const audio = new Audio();
@@ -135,33 +130,17 @@
   /* ---------------- data ---------------- */
   function buildTracks(p, catalog) {
     const bySlug = new Map(catalog.map((t) => [t.slug, t]));
-    const ready = p.track_slugs.map((s) => bySlug.get(s)).filter(Boolean).map((t) => ({
+    // Only songs actually in the catalog are listed.
+    return p.track_slugs.map((s) => bySlug.get(s)).filter(Boolean).map((t) => ({
       ready: true, slug: t.slug, title: t.title, artist: t.artist,
       audio: t.audio_path, cover: t.thumbnail_path, lyrics: t.lyrics_path,
     }));
-    const pending = (p.pending || []).slice().sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9));
-    const out = [];
-    let r = 0;
-    for (const pd of pending) {
-      while (r < ready.length && out.length < (pd.position ?? Infinity)) out.push(ready[r++]);
-      out.push({ ready: false, title: pd.title, artist: pd.artist });
-    }
-    while (r < ready.length) out.push(ready[r++]);
-    return out;
   }
 
   function renderHeader() {
-    const readyN = tracks.filter((t) => t.ready).length, total = tracks.length, pending = total - readyN;
     q(".nyx-title").textContent = pl.name;
     q(".nyx-title").title = pl.name;
-    q(".nyx-owner").textContent = (pl.owner ? `${pl.owner} · ` : "") + `${total} songs`;
-    q(".nyx-status-text").textContent = pending
-      ? `${readyN} of ${total} in Nyx · ${pending} still downloading`
-      : `${total} songs on Nyx`;
-    q(".nyx-status").classList.toggle("done", !pending);
-    q(".nyx-dl").style.display = pending ? "" : "none";
-    q(".nyx-dl > div").style.width = (total ? (readyN / total) * 100 : 0) + "%";
-    q(".nyx-count").textContent = pending ? `${readyN}/${total} ready` : "";
+    q(".nyx-owner").textContent = (pl.owner ? `${pl.owner} · ` : "") + `${tracks.length} songs`;
     document.title = `${pl.name} · Nyx`;
 
     const coverPath = pl.cover_path || tracks.find((t) => t.ready && t.cover)?.cover;
@@ -185,12 +164,10 @@
     ol.innerHTML = "";
     tracks.forEach((t, i) => {
       const li = document.createElement("li");
-      li.className = "nyx-row" + (t.ready ? "" : " pending") + (i === cur ? " current" : "");
-      if (t.ready && prevReady && !prevReady.has(t.slug)) li.classList.add("fresh");
+      li.className = "nyx-row" + (i === cur ? " current" : "");
+      if (prevReady && !prevReady.has(t.slug)) li.classList.add("fresh");   // newly added: brief glow
       li.style.setProperty("--n", Math.min(i, 40));
-      const right = t.ready
-        ? (t.lyrics ? '<span title="Synced lyrics">LRC</span>' : "")
-        : '<span class="nyx-chip"><i></i>in queue</span>';
+      const right = t.lyrics ? '<span title="Synced lyrics">LRC</span>' : "";
       li.innerHTML = `
         <span class="nyx-num">${i === cur ? '<span class="nyx-eq"><b></b><b></b><b></b></span>' : i + 1}</span>
         ${t.ready && t.cover ? `<img class="nyx-thumb" loading="lazy" src="${asset(t.cover)}" alt="">` : '<span class="nyx-thumb"></span>'}
@@ -220,7 +197,7 @@
     } catch (e) {
       if (!pl) {
         q(".nyx-title").textContent = "Playlist unavailable";
-        q(".nyx-status-text").textContent = playlistId ? "Couldn't load this playlist from Nyx" : "No playlist given";
+        q(".nyx-owner").textContent = playlistId ? "Couldn't load this playlist from Nyx" : "No playlist given";
         q(".nyx-list").innerHTML = '<li class="nyx-error">Nyx is only reachable from inside the tailnet.</li>';
       }
     }
