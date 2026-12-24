@@ -6,7 +6,11 @@ import '../repositories/playlist_repository.dart';
 import '../repositories/track_repository.dart';
 import '../services/library_service.dart';
 import '../services/playlist_sync_service.dart';
+import '../widgets/collection_row.dart';
+import '../widgets/confirm_dialog.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/nyx_toast.dart';
+import '../widgets/pressable.dart';
 import '../widgets/track_thumbnail.dart';
 import 'history_screen.dart';
 import 'liked_tracks_screen.dart';
@@ -79,45 +83,28 @@ class _LibraryScreenState extends State<LibraryScreen> {
     NyxToast.show(
       context,
       'Removed from Your Library',
-      icon: Icons.favorite_border,
+      icon: Icons.favorite_border_rounded,
+      actionLabel: 'Undo',
+      // Reloads through LibraryService, which puts the row back.
+      onAction: () => _playlistRepo.setLiked(playlist.id, true),
     );
   }
 
+  Future<void> _openPlaylist(Playlist playlist) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => PlaylistScreen(playlist: playlist)),
+    );
+    _load();
+  }
+
   Future<void> _createPlaylist() async {
-    final controller = TextEditingController();
-    final name = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const Text(
-          'New Playlist',
-          style: TextStyle(color: AppColors.textPrimary),
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          style: const TextStyle(color: AppColors.textPrimary),
-          decoration: const InputDecoration(
-            hintText: 'Playlist name',
-            border: OutlineInputBorder(),
-          ),
-          onSubmitted: (v) => Navigator.of(dialogContext).pop(v.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(controller.text.trim()),
-            child: const Text('Create'),
-          ),
-        ],
-      ),
+    final name = await askForName(
+      context,
+      title: 'New Playlist',
+      action: 'Create Playlist',
     );
 
-    if (name == null || name.isEmpty || !mounted) return;
+    if (name == null || !mounted) return;
     final id = await _playlistRepo.create(name);
     await _load();
     if (!mounted) return;
@@ -151,172 +138,95 @@ class _LibraryScreenState extends State<LibraryScreen> {
       body: boundToDesktopWidth(
         context,
         SafeArea(
+          bottom: false,
           child: _loading
-              ? const Center(
-                  child: CircularProgressIndicator(color: AppColors.accent),
-                )
+              ? const PageLoading()
               : ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 160),
+                  padding: EdgeInsets.only(
+                    top: 12,
+                    bottom: MediaQuery.paddingOf(context).bottom + 24,
+                  ),
                   children: [
                     // ── Header ────────────────────────────────────────────────
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Your Library',
-                            style: Theme.of(context).textTheme.headlineMedium,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'History',
-                          onPressed: _openHistory,
-                          icon: const Icon(
-                            Icons.history,
-                            color: AppColors.textPrimary,
-                            size: 24,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Create Playlist',
-                          onPressed: _createPlaylist,
-                          icon: const Icon(
-                            Icons.add_circle_outline,
-                            color: AppColors.textPrimary,
-                            size: 24,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-
-                    // ── Liked Tracks ─────────────────────────────────────────
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _openLikedTracks,
-                      child: _LibraryRow(
-                        leading: Container(
-                          width: 52,
-                          height: 52,
-                          decoration: BoxDecoration(
-                            color: AppColors.surfaceHigh,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Icon(
-                            Icons.favorite,
-                            color: AppColors.accent,
-                            size: 24,
-                          ),
-                        ),
-                        title: 'Liked Tracks',
-                        subtitle: '$_likedCount TRACKS',
-                        trailing: const Icon(
-                          Icons.favorite,
-                          color: AppColors.accent,
-                          size: 20,
-                        ),
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        left: AppSpacing.gutter,
+                        right: 8,
                       ),
-                    ),
-
-                    const SizedBox(height: 4),
-                    const Divider(),
-                    const SizedBox(height: 4),
-
-                    // ── Playlists ─────────────────────────────────────────────
-                    ..._playlists.map(
-                      (playlist) => Column(
+                      child: Row(
                         children: [
-                          GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () async {
-                              await Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      PlaylistScreen(playlist: playlist),
-                                ),
-                              );
-                              _load();
-                            },
-                            child: _LibraryRow(
-                              leading: TrackThumbnail(
-                                size: 52,
-                                borderRadius: 6,
-                                assetPath: _playlistThumbnails[playlist.id],
-                              ),
-                              title: playlist.name,
-                              subtitle: '${playlist.trackCount} TRACKS',
-                              trailing: GestureDetector(
-                                onTap: () => _unlikePlaylist(playlist),
-                                child: const Icon(
-                                  Icons.favorite,
-                                  color: AppColors.accent,
-                                  size: 20,
-                                ),
-                              ),
+                          Expanded(
+                            child: Text(
+                              'Your Library',
+                              style: Theme.of(context).textTheme.headlineLarge,
                             ),
                           ),
-                          const SizedBox(height: 4),
-                          const Divider(),
-                          const SizedBox(height: 4),
+                          NyxIconButton(
+                            icon: Icons.history_rounded,
+                            tooltip: 'History',
+                            onPressed: _openHistory,
+                          ),
+                          NyxIconButton(
+                            icon: Icons.add_rounded,
+                            size: 28,
+                            tooltip: 'Create Playlist',
+                            onPressed: _createPlaylist,
+                          ),
                         ],
                       ),
                     ),
+                    const SizedBox(height: 8),
+
+                    CollectionRow(
+                      leading: Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: AppColors.accent,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          Icons.favorite_rounded,
+                          color: AppColors.background,
+                          size: 26,
+                        ),
+                      ),
+                      title: 'Liked Songs',
+                      subtitle: trackCountLabel(_likedCount),
+                      onTap: _openLikedTracks,
+                    ),
+
+                    for (final playlist in _playlists)
+                      CollectionRow(
+                        key: ValueKey(playlist.id),
+                        leading: TrackThumbnail(
+                          size: 56,
+                          borderRadius: 8,
+                          assetPath: _playlistThumbnails[playlist.id],
+                        ),
+                        title: playlist.name,
+                        subtitle: trackCountLabel(playlist.trackCount),
+                        onTap: () => _openPlaylist(playlist),
+                        trailing: NyxIconButton(
+                          icon: Icons.favorite_rounded,
+                          size: 20,
+                          color: AppColors.accent,
+                          tooltip: 'Remove ${playlist.name} from Your Library',
+                          onPressed: () => _unlikePlaylist(playlist),
+                        ),
+                      ),
+
+                    if (_playlists.isEmpty)
+                      EmptyState(
+                        icon: Icons.queue_music_rounded,
+                        title: 'No playlists yet',
+                        message: 'Make one and fill it with songs you love.',
+                        actionLabel: 'Create Playlist',
+                        onAction: _createPlaylist,
+                      ),
                   ],
                 ),
         ),
-      ),
-    );
-  }
-}
-
-class _LibraryRow extends StatelessWidget {
-  final Widget leading;
-  final String title;
-  final String subtitle;
-  final Widget trailing;
-
-  const _LibraryRow({
-    required this.leading,
-    required this.title,
-    required this.subtitle,
-    required this.trailing,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          leading,
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontFamily: AppFonts.sans,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    fontFamily: AppFonts.mono,
-                    fontSize: 10,
-                    letterSpacing: 0.8,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          trailing,
-        ],
       ),
     );
   }

@@ -4,15 +4,13 @@ import '../theme/app_theme.dart';
 import '../models/track.dart';
 import '../repositories/track_repository.dart';
 import '../repositories/playlist_repository.dart';
-import '../services/audio_player_service.dart';
 import '../services/library_service.dart';
-import '../widgets/app_scaffold.dart';
-import '../widgets/artist_label.dart';
-import '../widgets/collection_header.dart';
+import '../widgets/collection_row.dart';
+import '../widgets/confirm_dialog.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/nyx_toast.dart';
 import '../widgets/song_actions.dart';
-import '../widgets/track_row_tap.dart';
-import '../widgets/track_thumbnail.dart';
+import '../widgets/track_collection_view.dart';
 
 /// Recently played tracks, most recent first -- tapping a row plays it (with
 /// the rest of the history list as its queue). Removing a track here just
@@ -69,6 +67,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   Future<void> _clearAll() async {
+    final confirmed = await confirmDestructive(
+      context,
+      title: 'Clear History?',
+      message:
+          'This forgets when you last played each song. The songs stay in your library.',
+      action: 'Clear History',
+    );
+    if (!confirmed) return;
     await _trackRepo.clearAllHistory();
     if (!mounted) return;
     setState(() => _tracks = []);
@@ -94,126 +100,27 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final currentTrackId = context.watch<AudioPlayerService>().currentTrack?.id;
-
-    return AppScaffold(
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── App bar ────────────────────────────────────────────────────
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.arrow_back_ios_new,
-                        color: AppColors.textPrimary, size: 20),
-                  ),
-                  const Spacer(),
-                  if (_tracks.isNotEmpty)
-                    TextButton(
-                      onPressed: _clearAll,
-                      child: const Text(
-                        'Clear All',
-                        style: TextStyle(
-                          fontFamily: AppFonts.sans,
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+    return TrackCollectionView(
+      title: 'History',
+      subtitle: trackCountLabel(_tracks.length),
+      thumbnailPath: _tracks.isNotEmpty ? _tracks.first.thumbnailPath : null,
+      tracks: _tracks,
+      loading: _loading,
+      onOptions: _showSongOptions,
+      actions: [
+        if (_tracks.isNotEmpty)
+          TextButton(
+            onPressed: _clearAll,
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.textSecondary,
             ),
-
-            // ── Header ────────────────────────────────────────────────────
-            CollectionHeader(
-              title: 'History',
-              subtitle: '${_tracks.length} TRACKS',
-              thumbnailPath: _tracks.isNotEmpty ? _tracks.first.thumbnailPath : null,
-              onPlayAll: _tracks.isEmpty
-                  ? null
-                  : () => handleTrackTap(context, _tracks, 0, isPersonalPlaylist: true),
-            ),
-
-            // ── Track list ─────────────────────────────────────────────────
-            Expanded(
-              child: _loading
-                  ? const Center(
-                      child: CircularProgressIndicator(color: AppColors.accent),
-                    )
-                  : _tracks.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'No listening history yet',
-                            style: TextStyle(fontFamily: AppFonts.sans, color: AppColors.textSecondary),
-                          ),
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          itemCount: _tracks.length,
-                          itemBuilder: (context, i) {
-                            final track = _tracks[i];
-                            final isNowPlaying = track.id == currentTrackId;
-                            return GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () => handleTrackTap(
-                                context,
-                                _tracks,
-                                i,
-                                isPersonalPlaylist: true,
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 10),
-                                child: Row(
-                                  children: [
-                                    TrackThumbnail(size: 46, assetPath: track.thumbnailPath, borderRadius: 6),
-                                    const SizedBox(width: 14),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            track.title,
-                                            style: TextStyle(
-                                              fontFamily: AppFonts.sans,
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w500,
-                                              color: isNowPlaying ? AppColors.accent : AppColors.textPrimary,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 3),
-                                          ArtistLabel(
-                                            artist: track.artist,
-                                            thumbnailPath: track.thumbnailPath,
-                                            style: const TextStyle(
-                                              fontFamily: AppFonts.sans,
-                                              fontSize: 12,
-                                              color: AppColors.textSecondary,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    GestureDetector(
-                                      onTap: () => _showSongOptions(i),
-                                      child: const Icon(
-                                        Icons.more_vert,
-                                        color: AppColors.textSecondary,
-                                        size: 20,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-            ),
-          ],
-        ),
+            child: const Text('Clear History'),
+          ),
+      ],
+      empty: const EmptyState(
+        icon: Icons.history_rounded,
+        title: 'No listening history yet',
+        message: 'Songs you play show up here, most recent first.',
       ),
     );
   }

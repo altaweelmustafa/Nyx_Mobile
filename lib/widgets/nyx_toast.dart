@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
@@ -12,23 +11,31 @@ class NyxToast extends StatefulWidget {
   final Duration duration;
   final VoidCallback onDismissed;
 
+  /// Optional way back ("Undo") for actions that take effect immediately.
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
   const NyxToast({
     super.key,
     required this.message,
     required this.onDismissed,
     this.icon = Icons.check_circle_outline,
     this.duration = const Duration(seconds: 2),
+    this.actionLabel,
+    this.onAction,
   });
 
   static OverlayEntry? _active;
 
   /// Shows a toast anchored near the top of the screen, for [duration]
-  /// (default 3s). Replaces any toast already showing rather than stacking.
+  /// (default 2s). Replaces any toast already showing rather than stacking.
   static void show(
     BuildContext context,
     String message, {
     IconData icon = Icons.check_circle_outline,
     Duration duration = const Duration(seconds: 2),
+    String? actionLabel,
+    VoidCallback? onAction,
   }) {
     _active?.remove();
     _active = null;
@@ -39,7 +46,10 @@ class NyxToast extends StatefulWidget {
       builder: (_) => _NyxToastOverlay(
         message: message,
         icon: icon,
-        duration: duration,
+        // Long enough to notice, read and reach the action.
+        duration: actionLabel == null ? duration : const Duration(seconds: 5),
+        actionLabel: actionLabel,
+        onAction: onAction,
         onDismissed: () {
           if (_active == entry) _active = null;
           entry.remove();
@@ -76,67 +86,70 @@ class _NyxToastState extends State<NyxToast>
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: ClipRRect(
-        // Blur whatever's behind the toast (album art, title text, etc.)
-        // instead of relying on a low-opacity fill that lets it bleed
-        // through legibly.
-        borderRadius: BorderRadius.circular(14),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: Container(
-            decoration: BoxDecoration(
-              color: AppColors.accent.withOpacity(0.55),
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.45),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                  child: Row(
-                    children: [
-                      Icon(widget.icon, color: Colors.white, size: 20),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          widget.message,
-                          style: const TextStyle(
-                            fontFamily: AppFonts.sans,
-                            fontFamilyFallback: AppFonts.fallback,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: Colors.white,
-                          ),
+    return Semantics(
+      liveRegion: true,
+      child: Material(
+        color: AppColors.surfaceHighest,
+        elevation: 8,
+        shadowColor: Colors.black,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: AppColors.divider),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                4,
+                widget.actionLabel == null ? 16 : 4,
+                4,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Row(
+                  children: [
+                    Icon(widget.icon, color: AppColors.accent, size: 20),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        widget.message,
+                        style: const TextStyle(
+                          fontFamily: AppFonts.sans,
+                          fontFamilyFallback: AppFonts.fallback,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textPrimary,
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                // The countdown -- shrinks from full width to nothing over
-                // [duration], then the toast dismisses itself.
-                AnimatedBuilder(
-                  animation: _timer,
-                  builder: (context, _) => Align(
-                    alignment: Alignment.centerLeft,
-                    child: FractionallySizedBox(
-                      widthFactor: 1 - _timer.value,
-                      child: Container(height: 3, color: Colors.white),
                     ),
-                  ),
+                    if (widget.actionLabel != null)
+                      TextButton(
+                        onPressed: () {
+                          widget.onAction?.call();
+                          widget.onDismissed();
+                        },
+                        child: Text(widget.actionLabel!),
+                      ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
+            // The countdown -- shrinks from full width to nothing over
+            // [duration], then the toast dismisses itself.
+            AnimatedBuilder(
+              animation: _timer,
+              builder: (context, _) => Align(
+                alignment: Alignment.centerLeft,
+                child: FractionallySizedBox(
+                  widthFactor: 1 - _timer.value,
+                  child: Container(height: 2, color: AppColors.accent),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -151,12 +164,16 @@ class _NyxToastOverlay extends StatelessWidget {
   final IconData icon;
   final Duration duration;
   final VoidCallback onDismissed;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   const _NyxToastOverlay({
     required this.message,
     required this.icon,
     required this.duration,
     required this.onDismissed,
+    this.actionLabel,
+    this.onAction,
   });
 
   @override
@@ -181,7 +198,7 @@ class _NyxToastOverlay extends StatelessWidget {
             builder: (context, t, child) => Opacity(
               opacity: t,
               child: Transform.translate(
-                offset: Offset(0, (1 - t) * -16),
+                offset: Offset(0, context.reduceMotion ? 0 : (1 - t) * -16),
                 child: child,
               ),
             ),
@@ -190,6 +207,8 @@ class _NyxToastOverlay extends StatelessWidget {
               icon: icon,
               duration: duration,
               onDismissed: onDismissed,
+              actionLabel: actionLabel,
+              onAction: onAction,
             ),
           ),
         ),

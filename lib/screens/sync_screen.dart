@@ -1,12 +1,12 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import '../config.dart';
 import '../db/app_database.dart';
 import '../repositories/profile_repository.dart';
 import '../services/catalog_sync_service.dart';
 import '../services/library_service.dart';
 import '../services/playlist_sync_service.dart';
-import '../theme/app_theme.dart';
-import '../widgets/app_scaffold.dart';
+import '../widgets/form_page.dart';
 import '../widgets/nyx_toast.dart';
 
 class SyncScreen extends StatefulWidget {
@@ -74,7 +74,7 @@ class _SyncScreenState extends State<SyncScreen> {
         _resultMessage =
             (result.total == 0
                 ? 'Server has no tracks in its catalog yet.'
-                : 'Synced ${result.total} track${result.total == 1 ? '' : 's'} -- '
+                : 'Synced ${result.total} track${result.total == 1 ? '' : 's'}: '
                       '${result.added} new, ${result.updated} updated'
                       '${result.removed > 0 ? ', ${result.removed} removed' : ''}.') +
             playlistSuffix;
@@ -91,7 +91,7 @@ class _SyncScreenState extends State<SyncScreen> {
       if (!mounted) return;
       setState(() {
         _resultIsError = true;
-        _resultMessage = 'Sync failed: could not reach $url. Is the server running and are you on the tailnet?';
+        _resultMessage = 'Couldn\'t reach $url. Check that Tailscale is connected and the server is running, then sync again.';
       });
     } finally {
       if (mounted) setState(() => _syncing = false);
@@ -111,7 +111,7 @@ class _SyncScreenState extends State<SyncScreen> {
       _syncing = false;
       _resultIsError = !restored;
       _resultMessage = restored
-          ? 'Restored your desktop library -- liked songs, playlists and profile.'
+          ? 'Restored your desktop library: liked songs, playlists and profile.'
           : 'No desktop library on the server yet (run scripts/publish_library.sh).';
     });
     if (restored) await _load();
@@ -119,104 +119,39 @@ class _SyncScreenState extends State<SyncScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return AppScaffold(
-      body: SafeArea(
-        child: _loading
-            ? const Center(
-                child: CircularProgressIndicator(color: AppColors.accent),
-              )
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                children: [
-                  Row(
-                    children: [
-                      IconButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.arrow_back_ios_new, color: AppColors.textPrimary, size: 20),
-                      ),
-                      const Padding(
-                        padding: EdgeInsets.only(left: 4),
-                        child: Text(
-                          'Sync Library',
-                          style: TextStyle(
-                            fontFamily: AppFonts.sans,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 4),
-                    child: Text(
-                      'Pulls in everything imported on the homelab server\'s catalog, plus every '
-                      'shared playlist -- any device can add or remove tracks from one, and playlists '
-                      'this device already had get shared too. Safe to run repeatedly -- already-synced '
-                      'items just get refreshed, never duplicated, and anything removed from the '
-                      'server is removed here too.',
-                      style: TextStyle(fontFamily: AppFonts.sans, fontSize: 13, color: AppColors.textSecondary),
-                    ),
-                  ),
-                  const SizedBox(height: 28),
-                  const Text(
-                    'SERVER URL',
-                    style: TextStyle(
-                      fontFamily: AppFonts.mono,
-                      fontSize: 11,
-                      letterSpacing: 1.2,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _urlController,
-                    keyboardType: TextInputType.url,
-                    style: const TextStyle(fontFamily: AppFonts.sans, color: AppColors.textPrimary),
-                    decoration: InputDecoration(
-                      hintText: 'http://100.105.90.110:8086',
-                      filled: true,
-                      fillColor: AppColors.surfaceHigh,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  ElevatedButton(
-                    onPressed: _syncing ? null : _sync,
-                    style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                    child: _syncing
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.background),
-                          )
-                        : const Text('Sync Now'),
-                  ),
-                  if (kIsWeb) ...[
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: _syncing ? null : _restoreDesktopLibrary,
-                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                      child: const Text('Restore Desktop Library'),
-                    ),
-                  ],
-                  if (_resultMessage != null) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      _resultMessage!,
-                      style: TextStyle(
-                        fontFamily: AppFonts.sans,
-                        fontSize: 13,
-                        color: _resultIsError ? Colors.redAccent : Colors.lightGreenAccent,
-                      ),
-                    ),
-                  ],
-                ],
+    return FormPage(
+      title: 'Sync Library',
+      children: _loading
+          ? const []
+          : [
+              const FormIntro(
+                'Gets every song and shared playlist from your server, and shares '
+                'the playlists you made here.\n\n'
+                'Anything removed from the server is removed here too. Your '
+                'liked songs stay as they are.',
               ),
-      ),
+              LabelledField(
+                label: 'Server address',
+                controller: _urlController,
+                hint: kHomelabServerUrl,
+                keyboardType: TextInputType.url,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _sync(),
+              ),
+              ElevatedButton(
+                onPressed: _syncing ? null : _sync,
+                child: BusyLabel('Sync Library', busy: _syncing),
+              ),
+              if (kIsWeb) ...[
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: _syncing ? null : _restoreDesktopLibrary,
+                  child: const Text('Restore Desktop Library'),
+                ),
+              ],
+              if (_resultMessage != null)
+                FormMessage(_resultMessage!, isError: _resultIsError),
+            ],
     );
   }
 }

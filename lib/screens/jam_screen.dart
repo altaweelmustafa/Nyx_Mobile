@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../theme/app_theme.dart';
 import '../services/jam_service.dart';
-import '../widgets/app_scaffold.dart';
+import '../widgets/form_page.dart';
+import '../widgets/page_top_bar.dart';
+import '../widgets/pressable.dart';
 
 class JamScreen extends StatefulWidget {
   const JamScreen({super.key});
@@ -47,40 +49,7 @@ class _JamScreenState extends State<JamScreen> {
   Widget build(BuildContext context) {
     final jam = context.watch<JamService>();
 
-    return AppScaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 24, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              IconButton(
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(
-                  Icons.arrow_back_ios_new,
-                  color: AppColors.textPrimary,
-                  size: 20,
-                ),
-              ),
-              const Padding(
-                padding: EdgeInsets.only(left: 12),
-                child: Text(
-                  'Roll',
-                  style: TextStyle(
-                    fontFamily: AppFonts.sans,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Expanded(child: _buildBody(jam)),
-            ],
-          ),
-        ),
-      ),
-    );
+    return FormPage(title: 'Roll', children: [_buildBody(jam)]);
   }
 
   Widget _buildBody(JamService jam) {
@@ -116,39 +85,21 @@ class _JamScreenState extends State<JamScreen> {
   }
 }
 
-class _RollPillButton extends StatelessWidget {
-  final String label;
-  final Color background;
-  final VoidCallback? onPressed;
+class _RollBadge extends StatelessWidget {
+  final Color color;
 
-  const _RollPillButton({
-    required this.label,
-    required this.background,
-    required this.onPressed,
-  });
+  const _RollBadge({required this.color});
 
   @override
-  Widget build(BuildContext context) {
-    return ElevatedButton(
-      onPressed: onPressed,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: background,
-        disabledBackgroundColor: background.withOpacity(0.5),
-        minimumSize: const Size.fromHeight(54),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-        elevation: 0,
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontFamily: AppFonts.sans,
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-          color: AppColors.background,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Container(
+    width: 88,
+    height: 88,
+    decoration: BoxDecoration(
+      color: AppColors.surfaceHigh,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: Icon(Icons.podcasts_rounded, color: color, size: 40),
+  );
 }
 
 class _IdleBody extends StatelessWidget {
@@ -174,208 +125,97 @@ class _IdleBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: Column(
-        children: [
+    final text = Theme.of(context).textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 16),
+        const Center(child: _RollBadge(color: AppColors.textSecondary)),
+        const SizedBox(height: 20),
+        Text(
+          'Listen together',
+          textAlign: TextAlign.center,
+          style: text.headlineMedium,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'One device hosts a Roll and the others join it over Tailscale.',
+          textAlign: TextAlign.center,
+          style: text.bodyLarge?.copyWith(height: 1.5),
+        ),
+        const SizedBox(height: 24),
+        ElevatedButton(
+          onPressed: busy ? null : onStartHosting,
+          child: const Text('Host a Roll'),
+        ),
+
+        const SizedBox(height: 36),
+        Text('Join a friend', style: text.titleLarge),
+        const SizedBox(height: 16),
+        LabelledField(
+          label: 'Your name',
+          controller: usernameController,
+          textInputAction: TextInputAction.next,
+        ),
+        LabelledField(
+          label: 'Host\'s Tailscale IP',
+          controller: addressController,
+          hint: '100.x.x.x',
+          keyboardType: TextInputType.url,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => onJoin(),
+        ),
+        OutlinedButton(
+          onPressed: busy ? null : onJoin,
+          child: BusyLabel('Join Roll', busy: busy),
+        ),
+        if (error != null) FormMessage(error!, isError: true),
+
+        if (recents.isNotEmpty) ...[
           const SizedBox(height: 32),
-
-          // ── Icon ────────────────────────────────────────────────────────
-          Container(
-            width: 96,
-            height: 96,
-            decoration: BoxDecoration(
-              color: AppColors.surfaceHigh,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Center(
-              child: Icon(
-                Icons.podcasts,
-                color: AppColors.textSecondary,
-                size: 36,
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 32),
-
-          // ── Description ────────────────────────────────────────────────
-          RichText(
-            textAlign: TextAlign.center,
-            text: const TextSpan(
-              style: TextStyle(
-                fontFamily: AppFonts.sans,
-                fontSize: 15,
-                height: 1.5,
-                color: AppColors.textPrimary,
-              ),
-              children: [
-                TextSpan(text: 'Listen together through '),
-                TextSpan(
-                  text: 'Tailscale',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                TextSpan(text: '.\nOne device hosts a '),
-                TextSpan(
-                  text: 'Roll',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                TextSpan(text: ' and the other joins it'),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 40),
-
-          // ── Host ────────────────────────────────────────────────────────
-          _RollPillButton(
-            label: 'Host a Roll',
-            background: AppColors.accent,
-            onPressed: busy ? null : onStartHosting,
-          ),
-
-          const SizedBox(height: 56),
-
-          // ── Join ────────────────────────────────────────────────────────
-          TextField(
-            controller: usernameController,
-            style: const TextStyle(
-              fontFamily: AppFonts.sans,
-              color: AppColors.textPrimary,
-            ),
-            decoration: InputDecoration(
-              hintText: 'Username',
-              hintStyle: const TextStyle(
-                fontFamily: AppFonts.sans,
-                color: AppColors.textSecondary,
-              ),
-              filled: true,
-              fillColor: AppColors.surfaceHigh,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 16,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: addressController,
-            style: const TextStyle(
-              fontFamily: AppFonts.sans,
-              color: AppColors.textPrimary,
-            ),
-            decoration: InputDecoration(
-              hintText: 'Tailscale IP',
-              hintStyle: const TextStyle(
-                fontFamily: AppFonts.sans,
-                color: AppColors.textSecondary,
-              ),
-              filled: true,
-              fillColor: AppColors.surfaceHigh,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 16,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          _RollPillButton(
-            label: 'Join a Roll',
-            background: AppColors.textPrimary,
-            onPressed: busy ? null : onJoin,
-          ),
-
-          if (error != null) ...[
-            const SizedBox(height: 16),
-            Text(
-              error!,
-              style: const TextStyle(
-                fontFamily: AppFonts.sans,
-                fontSize: 12,
-                color: Colors.redAccent,
-              ),
-            ),
-          ],
-
-          if (recents.isNotEmpty) ...[
-            const SizedBox(height: 32),
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Recent',
-                style: TextStyle(
-                  fontFamily: AppFonts.sans,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            ...recents.map(
-              (recent) => Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: busy ? null : () => onSelectRecent(recent),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 14,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceHigh,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.history,
-                          color: AppColors.textSecondary,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
+          const FieldLabel('Recent'),
+          for (final recent in recents)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Pressable(
+                onTap: busy ? null : () => onSelectRecent(recent),
+                borderRadius: 14,
+                pressedScale: 0.985,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.history_rounded,
+                        color: AppColors.textSecondary,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
                           recent.username,
-                          style: const TextStyle(
-                            fontFamily: AppFonts.sans,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
-                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleMedium,
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            recent.address,
-                            textAlign: TextAlign.right,
-                            style: const TextStyle(
-                              fontFamily: AppFonts.sans,
-                              fontSize: 13,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(recent.address, style: text.bodyMedium),
+                    ],
                   ),
                 ),
               ),
             ),
-          ],
         ],
-      ),
+      ],
     );
   }
 }
@@ -395,53 +235,22 @@ class _StatusBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 64),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 96,
-            height: 96,
-            decoration: BoxDecoration(
-              color: AppColors.surfaceHigh,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Center(
-              child: Icon(Icons.podcasts, color: AppColors.accent, size: 36),
-            ),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            statusTitle,
-            style: const TextStyle(
-              fontFamily: AppFonts.sans,
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
-            ),
-          ),
+          const _RollBadge(color: AppColors.accent),
+          const SizedBox(height: 20),
+          Text(statusTitle, style: text.headlineMedium),
           const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Text(
-              statusSubtitle,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontFamily: AppFonts.sans,
-                fontSize: 13,
-                color: AppColors.textSecondary,
-              ),
-            ),
+          Text(
+            statusSubtitle,
+            textAlign: TextAlign.center,
+            style: text.bodyLarge?.copyWith(height: 1.5),
           ),
-          const SizedBox(height: 32),
-          SizedBox(
-            width: 200,
-            child: _RollPillButton(
-              label: actionLabel,
-              background: AppColors.textPrimary,
-              onPressed: onAction,
-            ),
-          ),
+          const SizedBox(height: 28),
+          OutlinedButton(onPressed: onAction, child: Text(actionLabel)),
         ],
       ),
     );

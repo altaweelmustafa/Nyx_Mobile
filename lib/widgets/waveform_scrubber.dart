@@ -9,6 +9,12 @@ class WaveformScrubber extends StatefulWidget {
   final Color passiveColor;
   final Color thumbColor;
   final double thumbRadius;
+
+  /// False for a read-only progress line: nothing that looks draggable.
+  final bool showThumb;
+
+  /// Extra touchable space above and below the drawing.
+  final double hitPadding;
   final List<double>? bars; // real amplitude data from WaveformService
   final ValueChanged<double>? onChanged;
   final ValueChanged<double>? onChangeEnd;
@@ -21,6 +27,8 @@ class WaveformScrubber extends StatefulWidget {
     this.passiveColor = Colors.white,
     this.thumbColor = AppColors.textPrimary,
     this.thumbRadius = 9.0,
+    this.showThumb = true,
+    this.hitPadding = 0,
     this.bars,
     this.onChanged,
     this.onChangeEnd,
@@ -40,7 +48,17 @@ class _WaveformScrubberState extends State<WaveformScrubber>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 7),
-    )..repeat();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (context.reduceMotion) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
   }
 
   @override
@@ -57,20 +75,24 @@ class _WaveformScrubberState extends State<WaveformScrubber>
 
   @override
   Widget build(BuildContext context) {
-    final child = SizedBox(
-      height: widget.height,
-      width: double.infinity,
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, _) => CustomPaint(
-          painter: _WaveformPainter(
-            progress: widget.progress,
-            activeColor: widget.activeColor,
-            passiveColor: widget.passiveColor,
-            thumbColor: widget.thumbColor,
-            thumbRadius: widget.thumbRadius,
-            bars: widget.bars,
-            time: _controller.value,
+    // Repaints every frame while it drifts -- keep that to its own layer.
+    final child = RepaintBoundary(
+      child: SizedBox(
+        height: widget.height,
+        width: double.infinity,
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) => CustomPaint(
+            painter: _WaveformPainter(
+              progress: widget.progress,
+              activeColor: widget.activeColor,
+              passiveColor: widget.passiveColor,
+              thumbColor: widget.thumbColor,
+              thumbRadius: widget.thumbRadius,
+              bars: widget.bars,
+              time: _controller.value,
+              showThumb: widget.showThumb,
+            ),
           ),
         ),
       ),
@@ -78,20 +100,28 @@ class _WaveformScrubberState extends State<WaveformScrubber>
 
     if (widget.onChanged == null && widget.onChangeEnd == null) return child;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (d) {
-        final v = _fraction(context, d.globalPosition);
-        widget.onChanged?.call(v);
-        widget.onChangeEnd?.call(v);
-      },
-      onHorizontalDragUpdate: (d) {
-        widget.onChanged?.call(_fraction(context, d.globalPosition));
-      },
-      onHorizontalDragEnd: (_) {
-        widget.onChangeEnd?.call(widget.progress);
-      },
-      child: child,
+    return Semantics(
+      slider: true,
+      label: 'Playback position',
+      value: '${(widget.progress * 100).round()}%',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (d) {
+          final v = _fraction(context, d.globalPosition);
+          widget.onChanged?.call(v);
+          widget.onChangeEnd?.call(v);
+        },
+        onHorizontalDragUpdate: (d) {
+          widget.onChanged?.call(_fraction(context, d.globalPosition));
+        },
+        onHorizontalDragEnd: (_) {
+          widget.onChangeEnd?.call(widget.progress);
+        },
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: widget.hitPadding),
+          child: child,
+        ),
+      ),
     );
   }
 }
@@ -115,6 +145,7 @@ class _WaveformPainter extends CustomPainter {
   final double thumbRadius;
   final List<double>? bars;
   final double time;
+  final bool showThumb;
 
   const _WaveformPainter({
     required this.progress,
@@ -123,6 +154,7 @@ class _WaveformPainter extends CustomPainter {
     required this.thumbColor,
     required this.thumbRadius,
     required this.time,
+    required this.showThumb,
     this.bars,
   });
 
@@ -184,8 +216,9 @@ class _WaveformPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final cutoffX = (progress * size.width).clamp(0.0, size.width);
 
-    final trackHeight = math.max(3.0, thumbRadius * 0.45);
-    final barCenterY = size.height - thumbRadius;
+    final trackHeight = showThumb ? math.max(3.0, thumbRadius * 0.45) : 3.0;
+    final barCenterY =
+        size.height - (showThumb ? thumbRadius : trackHeight / 2);
     final baselineY = barCenterY - trackHeight / 2;
 
     // Ambient waveform: always-on, low-opacity, drifting layers that sit
@@ -200,14 +233,14 @@ class _WaveformPainter extends CustomPainter {
       );
       canvas.drawPath(
         path,
-        Paint()..color = passiveColor.withOpacity(layer.opacity),
+        Paint()..color = passiveColor.withValues(alpha: layer.opacity),
       );
     }
 
     // Progress bar track, drawn on top of the waveform.
     final trackRRect = RRect.fromRectAndRadius(
       Rect.fromLTWH(0, baselineY, size.width, trackHeight),
-      Radius.circular(trackHeight / 2),
+      Radius.circular(showThumb ? trackHeight / 2 : 0),
     );
     canvas.drawRRect(trackRRect, Paint()..color = passiveColor);
 
@@ -221,6 +254,7 @@ class _WaveformPainter extends CustomPainter {
       canvas.restore();
     }
 
+    if (!showThumb) return;
     final thumbX = cutoffX.clamp(thumbRadius, size.width - thumbRadius);
     canvas.drawCircle(
       Offset(thumbX, barCenterY),

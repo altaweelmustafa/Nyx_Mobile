@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import 'pressable.dart';
 import 'track_thumbnail.dart';
 
 /// Header used by every single-collection screen (artist, playlist, liked
@@ -9,7 +10,9 @@ class CollectionHeader extends StatelessWidget {
   final String title;
   final String subtitle;
   final String? thumbnailPath;
-  final double thumbnailBorderRadius;
+
+  /// Circular -- artists always are.
+  final bool circular;
   final VoidCallback? onPlayAll;
 
   const CollectionHeader({
@@ -17,20 +20,28 @@ class CollectionHeader extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.thumbnailPath,
-    this.thumbnailBorderRadius = 16,
+    this.circular = false,
     required this.onPlayAll,
   });
 
   @override
   Widget build(BuildContext context) {
+    final artSize = MediaQuery.sizeOf(context).width < 360 ? 80.0 : 104.0;
+    final text = Theme.of(context).textTheme;
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.gutter,
+        4,
+        AppSpacing.gutter,
+        20,
+      ),
       child: Row(
         children: [
           TrackThumbnail(
-            size: 72,
+            size: artSize,
             assetPath: thumbnailPath,
-            borderRadius: thumbnailBorderRadius,
+            borderRadius: circular ? artSize / 2 : 12,
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -41,38 +52,25 @@ class CollectionHeader extends StatelessWidget {
                   title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.headlineMedium,
+                  style: text.headlineMedium?.copyWith(height: 1.2),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    fontFamily: AppFonts.mono,
-                    fontSize: 11,
-                    letterSpacing: 0.8,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
+                Text(subtitle, style: text.bodyMedium),
               ],
             ),
           ),
-          if (onPlayAll != null)
-            GestureDetector(
-              onTap: onPlayAll,
-              child: Container(
-                width: 48,
-                height: 48,
-                decoration: const BoxDecoration(
-                  color: AppColors.accent,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.play_arrow,
-                  color: Colors.black,
-                  size: 28,
-                ),
-              ),
+          if (onPlayAll != null) ...[
+            const SizedBox(width: 12),
+            NyxIconButton(
+              icon: Icons.play_arrow_rounded,
+              tooltip: 'Play $title',
+              size: 32,
+              targetSize: 56,
+              color: AppColors.background,
+              background: AppColors.accent,
+              onPressed: onPlayAll,
             ),
+          ],
         ],
       ),
     );

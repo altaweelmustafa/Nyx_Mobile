@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import 'artist_label.dart';
 import 'bluetooth_indicator.dart';
 import 'loop_mode_button.dart';
+import 'pressable.dart';
 import 'track_thumbnail.dart';
 import 'volume_control.dart';
 import 'waveform_scrubber.dart';
@@ -107,66 +108,45 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      GestureDetector(
+                      ShuffleButton(
+                        enabled: svc.isShuffle,
                         onTap: svc.toggleShuffle,
-                        child: Icon(
-                          Icons.shuffle,
-                          size: 18,
-                          color: svc.isShuffle
-                              ? AppColors.accent
-                              : AppColors.textPrimary,
-                        ),
+                        size: 18,
+                        targetSize: 36,
                       ),
-                      const SizedBox(width: 20),
-                      GestureDetector(
-                        onTap: svc.playPrevious,
-                        child: const Icon(
-                          Icons.skip_previous,
-                          size: 24,
-                          color: AppColors.textPrimary,
-                        ),
+                      const SizedBox(width: 8),
+                      NyxIconButton(
+                        icon: Icons.skip_previous_rounded,
+                        tooltip: 'Previous',
+                        targetSize: 36,
+                        onPressed: svc.playPrevious,
                       ),
-                      const SizedBox(width: 12),
-                      GestureDetector(
-                        onTap: svc.togglePlayPause,
-                        child: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: const BoxDecoration(
-                            color: AppColors.textPrimary,
-                            shape: BoxShape.circle,
-                          ),
-                          child: svc.isLoading
-                              ? const Padding(
-                                  padding: EdgeInsets.all(8),
-                                  child: CircularProgressIndicator(
-                                    color: AppColors.background,
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : Icon(
-                                  svc.isPlaying
-                                      ? Icons.pause
-                                      : Icons.play_arrow,
-                                  color: AppColors.background,
-                                  size: 20,
-                                ),
-                        ),
+                      const SizedBox(width: 8),
+                      NyxIconButton(
+                        icon: svc.isPlaying
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                        tooltip: svc.isPlaying ? 'Pause' : 'Play',
+                        size: 22,
+                        targetSize: 36,
+                        color: AppColors.background,
+                        background: AppColors.textPrimary,
+                        loading: svc.isLoading,
+                        onPressed: svc.togglePlayPause,
                       ),
-                      const SizedBox(width: 12),
-                      GestureDetector(
-                        onTap: svc.playNext,
-                        child: const Icon(
-                          Icons.skip_next,
-                          size: 24,
-                          color: AppColors.textPrimary,
-                        ),
+                      const SizedBox(width: 8),
+                      NyxIconButton(
+                        icon: Icons.skip_next_rounded,
+                        tooltip: 'Next',
+                        targetSize: 36,
+                        onPressed: svc.playNext,
                       ),
-                      const SizedBox(width: 20),
+                      const SizedBox(width: 8),
                       LoopModeButton(
                         loopMode: svc.loopMode,
                         onTap: svc.toggleRepeat,
                         size: 18,
+                        targetSize: 36,
                       ),
                     ],
                   ),
@@ -175,6 +155,7 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
                     progress: svc.progress,
                     height: 18,
                     thumbRadius: 5,
+                    passiveColor: const Color(0x4DFFFFFF),
                     onChanged: (v) => svc.seekToFraction(v),
                     onChangeEnd: (v) => svc.seekToFraction(v),
                   ),

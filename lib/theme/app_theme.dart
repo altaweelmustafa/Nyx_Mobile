@@ -1,15 +1,37 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class AppColors {
   static const background = Color(0xFF111111);
   static const surface = Color(0xFF1A1A1A);
-  static const surfaceHigh = Color(0xFF222222);
+  static const surfaceHigh = Color(0xFF242424);
+
+  /// Popovers, sheets' inner tiles, toasts -- in dark mode, higher = lighter.
+  static const surfaceHighest = Color(0xFF2E2E2E);
   static const textPrimary = Color(0xFFD9D9D9);
   static const textSecondary = Color(0xFFB3B3B3);
   static const accent = Color(0xFFF19EDC);
-  static const placeholder = Color(0xFFD9D9D9); // grey thumbnails
-  static const divider = Color(0xFF2A2A2A);
+  static const placeholder = surfaceHigh; // artwork while loading / missing
+  static const danger = Color(0xFFFF8080);
+  static const success = Color(0xFF9BE8A8);
+
+  /// Translucent so borders and hairlines adapt to whatever is behind them.
+  static const divider = Color(0x1AFFFFFF);
+}
+
+/// Spacing steps. Screens share one gutter so every heading, row and card
+/// starts on the same edge.
+class AppSpacing {
+  static const gutter = 20.0;
+}
+
+class AppMotion {
+  static const press = Duration(milliseconds: 120);
+  static const swap = Duration(milliseconds: 180);
+  static const enter = Duration(milliseconds: 280);
+  static const exit = Duration(milliseconds: 200);
+  static const easeOut = Cubic(0.22, 1, 0.36, 1);
 }
 
 class AppFonts {
@@ -34,6 +56,18 @@ class AppBreakpoints {
 
 extension ResponsiveContext on BuildContext {
   bool get isDesktop => MediaQuery.sizeOf(this).width >= AppBreakpoints.desktop;
+
+  /// The OS "reduce motion" setting -- looping and moving effects stop.
+  bool get reduceMotion => MediaQuery.disableAnimationsOf(this);
+
+  /// Space to leave under a bottom-docked bar. The iOS home indicator isn't
+  /// reported to Flutter web, so the installed web app needs a fixed gap.
+  double get dockedBottomInset {
+    final inset = MediaQuery.viewPaddingOf(this).bottom;
+    final iosWeb =
+        kIsWeb && Theme.of(this).platform == TargetPlatform.iOS && inset == 0;
+    return iosWeb ? 20 : inset;
+  }
 }
 
 /// Width [boundToDesktopWidth] caps content at on desktop -- a phone-shaped
@@ -167,22 +201,24 @@ class AppTheme {
           fontFamily: AppFonts.sans,
           fontFamilyFallback: AppFonts.fallback,
           color: AppColors.textSecondary,
-          fontSize: 14,
+          fontSize: 16,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.divider),
+          borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.divider),
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: AppColors.accent, width: 1.5),
         ),
-        // top padding so label sits in top-left, typed text below it
-        contentPadding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
@@ -217,14 +253,63 @@ class AppTheme {
           ),
         ),
       ),
-      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        backgroundColor: AppColors.background,
-        selectedItemColor: AppColors.textPrimary,
-        unselectedItemColor: AppColors.textSecondary,
-        type: BottomNavigationBarType.fixed,
-        elevation: 0,
-        showSelectedLabels: false,
-        showUnselectedLabels: false,
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: const Color(0x0FFFFFFF),
+      hoverColor: const Color(0x0AFFFFFF),
+      focusColor: const Color(0x1FFFFFFF),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.accent,
+          minimumSize: const Size(48, 44),
+          textStyle: const TextStyle(
+            fontFamily: AppFonts.sans,
+            fontFamilyFallback: AppFonts.fallback,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.surfaceHigh,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        titleTextStyle: const TextStyle(
+          fontFamily: AppFonts.sans,
+          fontFamilyFallback: AppFonts.fallback,
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textPrimary,
+        ),
+        contentTextStyle: const TextStyle(
+          fontFamily: AppFonts.sans,
+          fontFamilyFallback: AppFonts.fallback,
+          fontSize: 15,
+          height: 1.45,
+          color: AppColors.textSecondary,
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        showDragHandle: true,
+        dragHandleColor: Color(0x40FFFFFF),
+        constraints: BoxConstraints(maxWidth: 560),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+      ),
+      tooltipTheme: TooltipThemeData(
+        waitDuration: const Duration(milliseconds: 500),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceHighest,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        textStyle: const TextStyle(
+          fontFamily: AppFonts.sans,
+          fontFamilyFallback: AppFonts.fallback,
+          fontSize: 12,
+          color: AppColors.textPrimary,
+        ),
       ),
       dividerTheme: const DividerThemeData(
         color: AppColors.divider,

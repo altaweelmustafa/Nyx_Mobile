@@ -48,6 +48,7 @@ class _MarqueeTextState extends State<MarqueeText> {
   void _restart() {
     _timer?.cancel();
     if (!mounted || !_scrollController.hasClients) return;
+    if (MediaQuery.disableAnimationsOf(context)) return;
     final overflow = _scrollController.position.maxScrollExtent;
     if (overflow <= 0) return;
     _timer = Timer(widget.pause, _slideRight);

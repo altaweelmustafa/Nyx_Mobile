@@ -7,8 +7,12 @@ import '../repositories/playlist_repository.dart';
 import '../repositories/search_history_repository.dart';
 import '../repositories/track_repository.dart';
 import '../services/audio_player_service.dart';
-import '../widgets/artist_label.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/playlist_deck_card.dart';
+import '../widgets/pressable.dart';
+import '../widgets/responsive_card_row.dart';
+import '../widgets/song_actions.dart';
+import '../widgets/track_row.dart';
 import '../widgets/track_row_tap.dart';
 import '../widgets/track_thumbnail.dart';
 import 'artist_screen.dart';
@@ -26,6 +30,7 @@ class _SearchScreenState extends State<SearchScreen> {
   final _focusNode = FocusNode();
   bool _isSearching = false;
   String _query = '';
+  String _resultsFor = '';
 
   final _trackRepo = TrackRepository();
   final _playlistRepo = PlaylistRepository();
@@ -43,6 +48,8 @@ class _SearchScreenState extends State<SearchScreen> {
     _loadHistory();
     _controller.addListener(() {
       final query = _controller.text;
+      // Also fires when only the cursor moves.
+      if (query == _query) return;
       setState(() => _query = query);
       _search(query);
     });
@@ -59,17 +66,18 @@ class _SearchScreenState extends State<SearchScreen> {
   /// Guards against a slow, now-stale response landing after a faster one
   /// for a more recent keystroke.
   Future<void> _search(String query) async {
-    if (query.isEmpty) {
+    if (query.trim().isEmpty) {
       setState(() {
+        _resultsFor = query;
         _results = [];
         _artistResults = [];
         _playlistResults = [];
       });
       return;
     }
-    final results = await _trackRepo.searchTracks(query);
-    final artistResults = await _trackRepo.searchArtists(query);
-    final playlistResults = await _playlistRepo.searchPlaylists(query);
+    final results = await _trackRepo.searchTracks(query.trim());
+    final artistResults = await _trackRepo.searchArtists(query.trim());
+    final playlistResults = await _playlistRepo.searchPlaylists(query.trim());
     final playlistThumbnails = await Future.wait(
       playlistResults.map(
         (p) async => MapEntry(p.id, await _playlistRepo.getTrackThumbnails(p.id)),
@@ -77,6 +85,7 @@ class _SearchScreenState extends State<SearchScreen> {
     );
     if (!mounted || query != _query) return;
     setState(() {
+      _resultsFor = query;
       _results = results;
       _artistResults = artistResults;
       _playlistResults = playlistResults;
@@ -107,7 +116,6 @@ class _SearchScreenState extends State<SearchScreen> {
   void _cancelSearch() {
     setState(() {
       _isSearching = false;
-      _query = '';
     });
     _controller.clear();
     _focusNode.unfocus();
@@ -135,19 +143,24 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final query = _query.trim();
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: boundToDesktopWidth(
         context,
         SafeArea(
+          bottom: false,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(height: 16),
-
-              // ── Search bar row ──────────────────────────────────────────────
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.gutter,
+                  12,
+                  8,
+                  8,
+                ),
                 child: Row(
                   children: [
                     Expanded(
@@ -156,79 +169,74 @@ class _SearchScreenState extends State<SearchScreen> {
                         focusNode: _focusNode,
                         onTap: _startSearch,
                         onSubmitted: _recordSearch,
+                        textInputAction: TextInputAction.search,
+                        autocorrect: false,
                         style: const TextStyle(
                           fontFamily: AppFonts.sans,
+                          fontFamilyFallback: AppFonts.fallback,
                           color: AppColors.textPrimary,
-                          fontSize: 14,
+                          fontSize: 16,
                         ),
                         decoration: InputDecoration(
-                          labelText: 'SEARCH',
-                          labelStyle: const TextStyle(
-                            fontFamily: AppFonts.mono,
-                            fontSize: 11,
-                            letterSpacing: 1.4,
+                          hintText: 'Songs, artists, playlists',
+                          prefixIcon: const Icon(
+                            Icons.search_rounded,
                             color: AppColors.textSecondary,
                           ),
-                          floatingLabelBehavior: FloatingLabelBehavior.always,
-                          floatingLabelAlignment: FloatingLabelAlignment.start,
-                          filled: true,
-                          fillColor: AppColors.surfaceHigh,
-                          contentPadding: const EdgeInsets.fromLTRB(
-                            16,
-                            20,
-                            16,
-                            10,
-                          ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide.none,
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide.none,
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: AppColors.accent,
-                              width: 1.5,
-                            ),
-                          ),
+                          suffixIcon: _query.isEmpty
+                              ? null
+                              : NyxIconButton(
+                                  icon: Icons.close_rounded,
+                                  size: 20,
+                                  color: AppColors.textSecondary,
+                                  tooltip: 'Clear search',
+                                  onPressed: () {
+                                    _controller.clear();
+                                    _focusNode.requestFocus();
+                                  },
+                                ),
                         ),
                       ),
                     ),
-                    if (_isSearching) ...[
-                      const SizedBox(width: 12),
-                      GestureDetector(
-                        onTap: _cancelSearch,
-                        child: const Text(
-                          'Cancel',
-                          style: TextStyle(
-                            fontFamily: AppFonts.sans,
-                            fontSize: 15,
-                            color: AppColors.textPrimary,
+                    if (_isSearching)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4),
+                        child: TextButton(
+                          onPressed: _cancelSearch,
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.textPrimary,
                           ),
+                          child: const Text('Cancel'),
                         ),
-                      ),
-                    ],
+                      )
+                    else
+                      const SizedBox(width: AppSpacing.gutter - 8),
                   ],
                 ),
               ),
-
-              const SizedBox(height: 28),
-
-              // ── Body ────────────────────────────────────────────────────────
               Expanded(
-                child: _query.isNotEmpty
-                    ? _ResultsList(
+                child: query.isEmpty
+                    ? _HistoryList(
+                        history: _history,
+                        onRemove: _removeHistory,
+                        onTap: (q) {
+                          _controller.text = q;
+                          setState(() => _isSearching = true);
+                        },
+                      )
+                    : _ResultsList(
+                        query: query,
+                        settled: _resultsFor == _query,
                         results: _results,
                         artistResults: _artistResults,
                         playlistResults: _playlistResults,
                         playlistThumbnails: _playlistThumbnails,
                         onTap: (index) {
                           _recordSearch(_query);
+                          _focusNode.unfocus();
                           handleTrackTap(context, _results, index);
                         },
+                        onOptions: _showSongOptions,
                         onTapArtist: (artist, thumbnailPath) {
                           _recordSearch(_query);
                           _openArtist(artist, thumbnailPath);
@@ -237,20 +245,32 @@ class _SearchScreenState extends State<SearchScreen> {
                           _recordSearch(_query);
                           _openPlaylist(playlist);
                         },
-                      )
-                    : _HistoryList(
-                        history: _history,
-                        onRemove: _removeHistory,
-                        onTap: (q) {
-                          _controller.text = q;
-                          _startSearch();
-                        },
                       ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  void _showSongOptions(int index) {
+    final track = _results[index];
+    _focusNode.unfocus();
+    showSongOptionsSheet(
+      context,
+      track: track,
+      trackRepo: _trackRepo,
+      playlistRepo: _playlistRepo,
+      liked: track.liked,
+      // Matched by id: the results may have changed while the sheet was open.
+      onLikeChanged: (liked) {
+        if (!mounted) return;
+        setState(() {
+          final i = _results.indexWhere((t) => t.id == track.id);
+          if (i != -1) _results[i] = track.copyWith(liked: liked);
+        });
+      },
     );
   }
 }
@@ -270,262 +290,211 @@ class _HistoryList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      children: [
-        Text('History', style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 20),
-        ...history.map(
-          (item) => _HistoryRow(
-            text: item,
-            onTap: () => onTap(item),
-            onRemove: () => onRemove(item),
-          ),
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    if (history.isEmpty) {
+      return Padding(
+        padding: EdgeInsets.only(bottom: bottom),
+        child: const EmptyState(
+          icon: Icons.search_rounded,
+          title: 'Find something to play',
+          message: 'Search by song, artist or playlist name.',
         ),
+      );
+    }
+
+    return ListView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.only(bottom: bottom + 24),
+      children: [
+        const _SectionTitle('Recent searches'),
+        for (final item in history)
+          Padding(
+            key: ValueKey(item),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.gutter - 8,
+            ),
+            child: Pressable(
+              onTap: () => onTap(item),
+              pressedScale: 0.985,
+              child: Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.history_rounded,
+                      size: 20,
+                      color: AppColors.textSecondary,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        item,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    NyxIconButton(
+                      icon: Icons.close_rounded,
+                      size: 18,
+                      color: AppColors.textSecondary,
+                      tooltip: 'Remove "$item"',
+                      onPressed: () => onRemove(item),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
 }
 
-class _HistoryRow extends StatelessWidget {
+class _SectionTitle extends StatelessWidget {
   final String text;
-  final VoidCallback onTap;
-  final VoidCallback onRemove;
 
-  const _HistoryRow({
-    required this.text,
-    required this.onTap,
-    required this.onRemove,
-  });
+  const _SectionTitle(this.text);
 
   @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                text,
-                style: const TextStyle(
-                  fontFamily: AppFonts.sans,
-                  fontSize: 15,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ),
-            GestureDetector(
-              onTap: onRemove,
-              child: const Icon(
-                Icons.close,
-                color: AppColors.textSecondary,
-                size: 18,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      AppSpacing.gutter,
+      12,
+      AppSpacing.gutter,
+      8,
+    ),
+    child: Text(text, style: Theme.of(context).textTheme.titleLarge),
+  );
 }
 
 // ── Results list ───────────────────────────────────────────────────────────────
 
 class _ResultsList extends StatelessWidget {
+  final String query;
+
+  /// False while the results on screen are still for an older query.
+  final bool settled;
   final List<Track> results;
   final List<({String name, String? thumbnailPath})> artistResults;
   final List<Playlist> playlistResults;
   final Map<String, List<String?>> playlistThumbnails;
   final void Function(int index) onTap;
+  final void Function(int index) onOptions;
   final void Function(String artist, String? thumbnailPath) onTapArtist;
   final void Function(Playlist playlist) onTapPlaylist;
 
   const _ResultsList({
+    required this.query,
+    required this.settled,
     required this.results,
     required this.artistResults,
     required this.playlistResults,
     required this.playlistThumbnails,
     required this.onTap,
+    required this.onOptions,
     required this.onTapArtist,
     required this.onTapPlaylist,
   });
 
   @override
   Widget build(BuildContext context) {
+    final bottom = MediaQuery.paddingOf(context).bottom;
     if (results.isEmpty && artistResults.isEmpty && playlistResults.isEmpty) {
-      return const Center(
-        child: Text(
-          'No results',
-          style: TextStyle(
-            fontFamily: AppFonts.sans,
-            color: AppColors.textSecondary,
-            fontSize: 14,
-          ),
+      // Don't claim there's nothing before the search has come back.
+      if (!settled) return const SizedBox.shrink();
+      return Padding(
+        padding: EdgeInsets.only(bottom: bottom),
+        child: EmptyState(
+          icon: Icons.search_off_rounded,
+          title: 'No results for "$query"',
+          message: 'Check the spelling, or try part of the name.',
         ),
       );
     }
 
-    final currentTrackId = context.watch<AudioPlayerService>().currentTrack?.id;
+    final currentTrackId = context.select<AudioPlayerService, String?>(
+      (svc) => svc.currentTrack?.id,
+    );
+    final scaler = MediaQuery.textScalerOf(context);
 
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.only(bottom: bottom + 24),
       children: [
         if (artistResults.isNotEmpty) ...[
-          const Text(
-            'Artists',
-            style: TextStyle(
-              fontFamily: AppFonts.sans,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 12),
+          const _SectionTitle('Artists'),
           SizedBox(
-            height: 108,
-            child: ListView.builder(
+            height: 92 + scaler.scale(20),
+            child: ListView.separated(
               scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.gutter,
+              ),
               itemCount: artistResults.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 16),
               itemBuilder: (context, i) {
                 final artist = artistResults[i];
-                return Padding(
-                  padding: EdgeInsets.only(
-                    right: i < artistResults.length - 1 ? 16 : 0,
-                  ),
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => onTapArtist(artist.name, artist.thumbnailPath),
-                    child: SizedBox(
-                      width: 76,
-                      child: Column(
-                        children: [
-                          TrackThumbnail(
-                            size: 76,
-                            assetPath: artist.thumbnailPath,
-                            borderRadius: 38,
+                return Pressable(
+                  onTap: () => onTapArtist(artist.name, artist.thumbnailPath),
+                  child: SizedBox(
+                    width: 84,
+                    child: Column(
+                      children: [
+                        TrackThumbnail(
+                          size: 84,
+                          assetPath: artist.thumbnailPath,
+                          borderRadius: 42,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          artist.name,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: AppFonts.sans,
+                            fontFamilyFallback: AppFonts.fallback,
+                            fontSize: 13,
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w500,
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            artist.name,
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: AppFonts.sans,
-                              fontSize: 12,
-                              color: AppColors.textPrimary,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 );
               },
-            ),
-          ),
-          const SizedBox(height: 20),
-        ],
-        if (playlistResults.isNotEmpty) ...[
-          const Text(
-            'Playlists',
-            style: TextStyle(
-              fontFamily: AppFonts.sans,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textSecondary,
             ),
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            height: 188,
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: playlistResults.length,
-              itemBuilder: (context, i) {
-                final playlist = playlistResults[i];
-                return Padding(
-                  padding: EdgeInsets.only(
-                    right: i < playlistResults.length - 1 ? 16 : 0,
-                  ),
-                  child: PlaylistDeckCard(
-                    playlist: playlist,
-                    thumbnails: playlistThumbnails[playlist.id] ?? const [],
-                    onTap: () => onTapPlaylist(playlist),
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 20),
         ],
+        // Songs before playlists: they're what a search is usually for.
         if (results.isNotEmpty) ...[
-          if (artistResults.isNotEmpty)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 12),
-              child: Text(
-                'Songs',
-                style: TextStyle(
-                  fontFamily: AppFonts.sans,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ),
-          ...results.asMap().entries.map((entry) {
-            final i = entry.key;
-            final track = entry.value;
-            final isNowPlaying = track.id == currentTrackId;
-            return GestureDetector(
-              behavior: HitTestBehavior.opaque,
+          const _SectionTitle('Songs'),
+          for (var i = 0; i < results.length; i++)
+            TrackRow(
+              track: results[i],
+              isNowPlaying: results[i].id == currentTrackId,
               onTap: () => onTap(i),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Row(
-                  children: [
-                    TrackThumbnail(
-                      size: 46,
-                      assetPath: track.thumbnailPath,
-                      borderRadius: 6,
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            track.title,
-                            style: TextStyle(
-                              fontFamily: AppFonts.sans,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w500,
-                              color: isNowPlaying
-                                  ? AppColors.accent
-                                  : AppColors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          ArtistLabel(
-                            artist: track.artist,
-                            thumbnailPath: track.thumbnailPath,
-                            style: const TextStyle(
-                              fontFamily: AppFonts.sans,
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+              onOptions: () => onOptions(i),
+            ),
+          const SizedBox(height: 12),
+        ],
+        if (playlistResults.isNotEmpty) ...[
+          const _SectionTitle('Playlists'),
+          ResponsiveCardRow(
+            mobileHeight: 192,
+            mobileTextHeight: 44,
+            children: [
+              for (final playlist in playlistResults)
+                PlaylistDeckCard(
+                  playlist: playlist,
+                  thumbnails: playlistThumbnails[playlist.id] ?? const [],
+                  onTap: () => onTapPlaylist(playlist),
                 ),
-              ),
-            );
-          }),
+            ],
+          ),
         ],
       ],
     );

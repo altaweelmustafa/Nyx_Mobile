@@ -43,8 +43,8 @@ class ArtworkColorService {
   static Color tuneForBackground(Color color) {
     final hsl = HSLColor.fromColor(color);
     return hsl
-        .withLightness(hsl.lightness.clamp(0.14, 0.32))
-        .withSaturation((hsl.saturation * 1.15).clamp(0.0, 0.65))
+        .withLightness(hsl.lightness.clamp(0.14, 0.24))
+        .withSaturation(hsl.saturation.clamp(0.0, 0.5))
         .toColor();
   }
 }

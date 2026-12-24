@@ -5,9 +5,10 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../theme/app_theme.dart';
 import '../repositories/profile_repository.dart';
-import '../widgets/app_scaffold.dart';
+import '../widgets/form_page.dart';
 import '../widgets/nyx_toast.dart';
 import '../widgets/options_sheet.dart';
+import '../widgets/pressable.dart';
 import '../widgets/thumbnail.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -61,6 +62,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   void _pickAvatar() {
     showOptionsSheet(
       context,
+      title: 'Profile Photo',
       options: [
         SheetOption(
           icon: Icons.photo_camera_outlined,
@@ -96,130 +98,73 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return AppScaffold(
-      body: SafeArea(
-        child: _loading
-            ? const Center(
-                child: CircularProgressIndicator(color: AppColors.accent),
-              )
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                children: [
-                  // ── App bar ────────────────────────────────────────────────
-                  Row(
+    return FormPage(
+      title: 'Edit Profile',
+      children: _loading
+          ? const []
+          : [
+              const SizedBox(height: 8),
+              Center(
+                child: Pressable(
+                  onTap: _pickingAvatar ? null : _pickAvatar,
+                  semanticLabel: 'Change profile photo',
+                  borderRadius: 56,
+                  child: Stack(
                     children: [
-                      IconButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(
-                          Icons.arrow_back_ios_new,
-                          color: AppColors.textPrimary,
-                          size: 20,
+                      CircleThumbnail(size: 112, imagePath: _avatarPath),
+                      if (_pickingAvatar)
+                        const Positioned.fill(
+                          child: CircleAvatar(
+                            backgroundColor: Colors.black45,
+                            child: SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: AppColors.accent,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                      const Expanded(
-                        child: Text(
-                          'Edit Profile',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: AppFonts.sans,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary,
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: AppColors.accent,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppColors.background,
+                              width: 3,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt_rounded,
+                            size: 16,
+                            color: AppColors.background,
                           ),
                         ),
                       ),
-                      const SizedBox(width: 48),
                     ],
                   ),
-
-                  const SizedBox(height: 16),
-
-                  Center(
-                    child: GestureDetector(
-                      onTap: _pickingAvatar ? null : _pickAvatar,
-                      child: Stack(
-                        children: [
-                          CircleThumbnail(size: 100, imagePath: _avatarPath),
-                          if (_pickingAvatar)
-                            const Positioned.fill(
-                              child: CircleAvatar(
-                                backgroundColor: Colors.black45,
-                                child: SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accent),
-                                ),
-                              ),
-                            ),
-                          Positioned(
-                            right: 0,
-                            bottom: 0,
-                            child: Container(
-                              width: 30,
-                              height: 30,
-                              decoration: const BoxDecoration(
-                                color: AppColors.accent,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(Icons.camera_alt, size: 16, color: AppColors.background),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 28),
-
-                  const Text(
-                    'NAME',
-                    style: TextStyle(
-                      fontFamily: AppFonts.mono,
-                      fontSize: 11,
-                      letterSpacing: 1.2,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _nameController,
-                    autofocus: true,
-                    style: const TextStyle(
-                      fontFamily: AppFonts.sans,
-                      color: AppColors.textPrimary,
-                      fontSize: 15,
-                    ),
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: AppColors.surfaceHigh,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                    onSubmitted: (_) => _save(),
-                  ),
-
-                  const SizedBox(height: 28),
-
-                  ElevatedButton(
-                    onPressed: _saving ? null : _save,
-                    style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                    child: _saving
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.background,
-                            ),
-                          )
-                        : const Text('Save'),
-                  ),
-                ],
+                ),
               ),
-      ),
+              const SizedBox(height: 28),
+              // No autofocus: on a phone the keyboard would cover the photo
+              // this screen is just as much about.
+              LabelledField(
+                label: 'Name',
+                controller: _nameController,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _save(),
+              ),
+              ElevatedButton(
+                onPressed: _saving ? null : _save,
+                child: BusyLabel('Save Profile', busy: _saving),
+              ),
+            ],
     );
   }
 }

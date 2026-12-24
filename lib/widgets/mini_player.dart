@@ -3,12 +3,14 @@ import 'package:provider/provider.dart';
 import '../services/artwork_color_service.dart';
 import '../theme/app_theme.dart';
 import '../services/audio_player_service.dart';
-import 'bluetooth_indicator.dart';
-import 'loop_mode_button.dart';
+import 'pressable.dart';
+import 'swipe_up.dart';
 import 'track_thumbnail.dart';
 import 'waveform_scrubber.dart';
 
-/// Compact mini player shown on Library and Search tabs.
+/// Compact player docked above the nav: what's playing, and the controls
+/// you reach for without looking. Shuffle, repeat, seeking and the rest are
+/// one tap (or an upward swipe) away in the full player.
 class MiniPlayer extends StatefulWidget {
   final VoidCallback onTap;
 
@@ -41,125 +43,114 @@ class _MiniPlayerState extends State<MiniPlayer> {
     final track = svc.currentTrack;
 
     // Hide if nothing has been played yet
-    if (track == null) return const SizedBox.shrink();
+    if (track == null) return const SizedBox(width: double.infinity);
 
     _maybeReloadColor(track.thumbnailPath);
+    final roomy = MediaQuery.sizeOf(context).width >= 360;
 
-    return GestureDetector(
-      onTap: widget.onTap,
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 5),
-        decoration: BoxDecoration(
-          color: _bgColor ?? AppColors.surfaceHigh,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+      child: SwipeUp(
+        onSwipe: widget.onTap,
+        child: Pressable(
+          onTap: widget.onTap,
+          semanticLabel: 'Open player',
+          borderRadius: 14,
+          pressedScale: 0.985,
+          child: AnimatedContainer(
+            duration: AppMotion.enter,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: _bgColor ?? AppColors.surfaceHighest,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-               Hero(
-                  tag: 'track-art-${track.id}',
-                  child: TrackThumbnail(
-                    size: 34,
-                    assetPath: track.thumbnailPath,
-                    borderRadius: 6,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 8, 4, 2),
+                  child: Row(
                     children: [
-                      Text(
-                        track.title,
-                        style: const TextStyle(
-                          fontFamily: AppFonts.sans,
-                          fontFamilyFallback: AppFonts.fallback,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.textPrimary,
+                      Hero(
+                        tag: 'track-art-${track.id}',
+                        child: TrackThumbnail(
+                          size: 44,
+                          assetPath: track.thumbnailPath,
+                          borderRadius: 6, // 14 outer - 8 padding
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(height: 2),
-                      const BluetoothIndicator(
-                        iconSize: 11,
-                        fontSize: 11,
-                        nameWidth: 100,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              track.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: AppFonts.sans,
+                                fontFamilyFallback: AppFonts.fallback,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              track.artist,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: AppFonts.sans,
+                                fontFamilyFallback: AppFonts.fallback,
+                                fontSize: 12,
+                                color: Color(0xCCFFFFFF),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (roomy)
+                        NyxIconButton(
+                          icon: Icons.skip_previous_rounded,
+                          tooltip: 'Previous',
+                          size: 26,
+                          targetSize: 44,
+                          color: Colors.white,
+                          onPressed: svc.playPrevious,
+                        ),
+                      NyxIconButton(
+                        icon: svc.isPlaying
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                        tooltip: svc.isPlaying ? 'Pause' : 'Play',
+                        size: 32,
+                        color: Colors.white,
+                        loading: svc.isLoading,
+                        onPressed: svc.togglePlayPause,
+                      ),
+                      NyxIconButton(
+                        icon: Icons.skip_next_rounded,
+                        tooltip: 'Next',
+                        size: 26,
+                        targetSize: 44,
+                        color: Colors.white,
+                        onPressed: svc.playNext,
                       ),
                     ],
                   ),
                 ),
-                GestureDetector(
-                  onTap: svc.toggleShuffle,
-                  child: Icon(
-                    Icons.shuffle,
-                    color: svc.isShuffle
-                        ? AppColors.accent
-                        : AppColors.textPrimary,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                GestureDetector(
-                  onTap: svc.playPrevious,
-                  child: const Icon(
-                    Icons.skip_previous,
-                    color: AppColors.textPrimary,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                GestureDetector(
-                  onTap: svc.togglePlayPause,
-                  child: svc.isLoading
-                      ? const SizedBox(
-                          width: 26,
-                          height: 26,
-                          child: CircularProgressIndicator(
-                            color: AppColors.accent,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 200),
-                          transitionBuilder: (child, anim) =>
-                              ScaleTransition(scale: anim, child: child),
-                          child: Icon(
-                            svc.isPlaying ? Icons.pause : Icons.play_arrow,
-                            key: ValueKey(svc.isPlaying),
-                            color: AppColors.textPrimary,
-                            size: 26,
-                          ),
-                        ),
-                ),
-                const SizedBox(width: 8),
-                GestureDetector(
-                  onTap: svc.playNext,
-                  child: const Icon(
-                    Icons.skip_next,
-                    color: AppColors.textPrimary,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                LoopModeButton(
-                  loopMode: svc.loopMode,
-                  onTap: svc.toggleRepeat,
-                  size: 20,
+                // Progress only -- too thin to scrub, so it has no thumb.
+                WaveformScrubber(
+                  progress: svc.progress,
+                  height: 12,
+                  passiveColor: const Color(0x4DFFFFFF),
+                  showThumb: false,
                 ),
               ],
             ),
-            const SizedBox(height: 5),
-            WaveformScrubber(
-              progress: svc.progress,
-              height: 20,
-              thumbRadius: 6,
-            ),
-          ],
+          ),
         ),
       ),
     );

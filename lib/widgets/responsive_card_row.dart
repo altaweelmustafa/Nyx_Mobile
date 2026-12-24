@@ -9,13 +9,18 @@ import '../theme/app_theme.dart';
 /// only the container that lays them out.
 class ResponsiveCardRow extends StatelessWidget {
   final List<Widget> children;
+
+  /// Strip height at normal text size; [mobileTextHeight] is the part of it
+  /// that is text, and grows with the user's font size.
   final double mobileHeight;
+  final double mobileTextHeight;
   final double spacing;
 
   const ResponsiveCardRow({
     super.key,
     required this.children,
     required this.mobileHeight,
+    this.mobileTextHeight = 0,
     this.spacing = 12,
   });
 
@@ -25,10 +30,13 @@ class ResponsiveCardRow extends StatelessWidget {
 
     if (!context.isDesktop) {
       return SizedBox(
-        height: mobileHeight,
+        height:
+            mobileHeight -
+            mobileTextHeight +
+            MediaQuery.textScalerOf(context).scale(mobileTextHeight),
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
           itemCount: children.length,
           separatorBuilder: (_, __) => SizedBox(width: spacing),
           itemBuilder: (_, i) => children[i],
@@ -37,7 +45,7 @@ class ResponsiveCardRow extends StatelessWidget {
     }
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
       child: Wrap(spacing: spacing, runSpacing: 16, children: children),
     );
   }

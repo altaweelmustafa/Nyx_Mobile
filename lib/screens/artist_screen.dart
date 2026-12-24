@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import '../theme/app_theme.dart';
 import '../models/playlist.dart';
 import '../models/track.dart';
 import '../repositories/artist_repository.dart';
 import '../repositories/playlist_repository.dart';
 import '../repositories/track_repository.dart';
-import '../services/audio_player_service.dart';
-import '../widgets/app_scaffold.dart';
-import '../widgets/collection_header.dart';
+import '../widgets/collection_row.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/nyx_toast.dart';
+import '../widgets/pressable.dart';
 import '../widgets/song_actions.dart';
-import '../widgets/track_row_tap.dart';
-import '../widgets/track_thumbnail.dart';
+import '../widgets/track_collection_view.dart';
 
 /// All of an artist's tracks, shown as rows -- effectively an
 /// auto-generated playlist for that artist. Tapping any row plays the
@@ -86,6 +84,8 @@ class _ArtistScreenState extends State<ArtistScreen> {
         if (!mounted) return;
         setState(() => _tracks[index] = track.copyWith(liked: liked));
       },
+      currentArtist: widget.artist,
+      confirmRemove: true,
       removeLabel: 'Remove from Library',
       onRemove: () async {
         await _trackRepo.deleteTrack(track.id);
@@ -97,155 +97,45 @@ class _ArtistScreenState extends State<ArtistScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final currentTrackId = context.watch<AudioPlayerService>().currentTrack?.id;
     // Real synced photo first, then whatever the caller had on hand (e.g. a
     // track thumbnail from Home), then this artist's own first track --
     // covers artists orc hasn't backfilled a photo for yet.
     final thumbnail = _profile?.photoPath ??
         widget.thumbnailPath ??
         (_tracks.isNotEmpty ? _tracks.first.thumbnailPath : null);
-    final bio = _profile?.bio;
+    final saved = _savedPlaylist != null;
 
-    return AppScaffold(
-      body: SafeArea(
-        child: _loading
-            ? const Center(
-                child: CircularProgressIndicator(color: AppColors.accent),
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // ── App bar ────────────────────────────────────────────────
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          icon: const Icon(
-                            Icons.arrow_back_ios_new,
-                            color: AppColors.textPrimary,
-                            size: 20,
-                          ),
-                        ),
-                        const Spacer(),
-                        IconButton(
-                          tooltip: _savedPlaylist != null
-                              ? 'Saved as Playlist'
-                              : 'Save as Playlist',
-                          onPressed: (_savedPlaylist != null || _tracks.isEmpty)
-                              ? null
-                              : _saveAsPlaylist,
-                          icon: Icon(
-                            _savedPlaylist != null
-                                ? Icons.playlist_add_check
-                                : Icons.playlist_add,
-                            color: _savedPlaylist != null
-                                ? AppColors.accent
-                                : AppColors.textPrimary,
-                            size: 22,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // ── Artist header ─────────────────────────────────────────
-                  CollectionHeader(
-                    title: widget.artist,
-                    subtitle: '${_tracks.length} TRACKS',
-                    thumbnailPath: thumbnail,
-                    thumbnailBorderRadius: 36, // circular -- artists always are
-                    onPlayAll: _tracks.isEmpty
-                        ? null
-                        : () => handleTrackTap(context, _tracks, 0),
-                  ),
-
-                  // ── Bio ───────────────────────────────────────────────────
-                  if (bio != null && bio.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                      child: Text(
-                        bio,
-                        maxLines: 5,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontFamily: AppFonts.sans,
-                          fontSize: 13,
-                          height: 1.4,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-
-                  // ── Track list ────────────────────────────────────────────
-                  Expanded(
-                    child: _tracks.isEmpty
-                        ? const Center(
-                            child: Text(
-                              'No tracks',
-                              style: TextStyle(
-                                fontFamily: AppFonts.sans,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          )
-                        : ListView.builder(
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            itemCount: _tracks.length,
-                            itemBuilder: (context, i) {
-                              final track = _tracks[i];
-                              final isNowPlaying = track.id == currentTrackId;
-                              return GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () => handleTrackTap(context, _tracks, i),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 10),
-                                  child: Row(
-                                    children: [
-                                      TrackThumbnail(
-                                        size: 46,
-                                        assetPath: track.thumbnailPath,
-                                        borderRadius: 6,
-                                      ),
-                                      const SizedBox(width: 14),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              track.title,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontFamily: AppFonts.sans,
-                                                fontSize: 15,
-                                                fontWeight: FontWeight.w500,
-                                                color: isNowPlaying
-                                                    ? AppColors.accent
-                                                    : AppColors.textPrimary,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      GestureDetector(
-                                        onTap: () => _showSongOptions(i),
-                                        child: const Icon(
-                                          Icons.more_vert,
-                                          color: AppColors.textSecondary,
-                                          size: 20,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                  ),
-                ],
-              ),
+    return TrackCollectionView(
+      title: widget.artist,
+      subtitle: trackCountLabel(_tracks.length),
+      thumbnailPath: thumbnail,
+      circularThumbnail: true,
+      description: _profile?.bio,
+      tracks: _tracks,
+      loading: _loading,
+      showArtist: false,
+      isPersonalPlaylist: false,
+      onOptions: _showSongOptions,
+      actions: [
+        NyxIconButton(
+          icon: saved ? Icons.playlist_add_check : Icons.playlist_add,
+          tooltip: saved ? 'Saved as Playlist' : 'Save as Playlist',
+          color: saved ? AppColors.accent : AppColors.textPrimary,
+          onPressed: _tracks.isEmpty
+              ? null
+              : saved
+              ? () => NyxToast.show(
+                  context,
+                  'Already saved to Your Library',
+                  icon: Icons.playlist_add_check,
+                )
+              : _saveAsPlaylist,
+        ),
+      ],
+      empty: const EmptyState(
+        icon: Icons.music_note_rounded,
+        title: 'No songs from this artist',
+        message: 'New ones show up here after the next library sync.',
       ),
     );
   }

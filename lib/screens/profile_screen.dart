@@ -6,7 +6,11 @@ import '../repositories/playlist_repository.dart';
 import '../repositories/profile_repository.dart';
 import '../services/library_service.dart';
 import '../widgets/app_scaffold.dart';
+import '../widgets/collection_row.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/nyx_toast.dart';
+import '../widgets/page_top_bar.dart';
+import '../widgets/pressable.dart';
 import '../widgets/thumbnail.dart';
 import '../widgets/track_thumbnail.dart';
 import 'edit_profile_screen.dart';
@@ -97,236 +101,145 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _load();
   }
 
+  void _open(Widget screen) => Navigator.of(
+    context,
+  ).push(MaterialPageRoute(builder: (_) => screen)).then((_) => _load());
+
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+
     return AppScaffold(
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 40),
+        bottom: false,
+        child: Column(
           children: [
-            // ── Top bar ──────────────────────────────────────────────────────
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new,
-                      color: AppColors.textPrimary,
-                      size: 20,
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    tooltip: 'Sync Library',
-                    onPressed: () async {
-                      await Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const SyncScreen()),
-                      );
-                      _load();
-                    },
-                    icon: const Icon(
-                      Icons.sync,
-                      color: AppColors.textPrimary,
-                      size: 22,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Roll',
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const JamScreen()),
-                    ),
-                    icon: const Icon(
-                      Icons.podcasts,
-                      color: AppColors.textPrimary,
-                      size: 22,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Settings',
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(builder: (_) => const SettingsScreen()),
-                    ),
-                    icon: const Icon(
-                      Icons.settings_outlined,
-                      color: AppColors.textPrimary,
-                      size: 22,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            // ── Avatar ───────────────────────────────────────────────────────
-            Center(child: CircleThumbnail(size: 100, imagePath: _avatarPath)),
-
-            const SizedBox(height: 12),
-
-            Center(
-              child: Text(
-                _displayName,
-                style: const TextStyle(
-                  fontFamily: AppFonts.sans,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
+            PageTopBar(
+              actions: [
+                NyxIconButton(
+                  icon: Icons.sync_rounded,
+                  tooltip: 'Sync Library',
+                  onPressed: () => _open(const SyncScreen()),
                 ),
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            // ── Edit profile button ──────────────────────────────────────────
-            Center(
-              child: OutlinedButton(
-                onPressed: _openEditProfile,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.textPrimary,
-                  side: const BorderSide(color: AppColors.divider, width: 1.5),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                  minimumSize: const Size(160, 44),
-                  textStyle: const TextStyle(
-                    fontFamily: AppFonts.sans,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                  ),
+                NyxIconButton(
+                  icon: Icons.podcasts_rounded,
+                  tooltip: 'Roll',
+                  onPressed: () => _open(const JamScreen()),
                 ),
-                child: const Text('Edit Profile'),
-              ),
+                NyxIconButton(
+                  icon: Icons.settings_outlined,
+                  tooltip: 'Settings',
+                  onPressed: () => _open(const SettingsScreen()),
+                ),
+              ],
             ),
-
-            const SizedBox(height: 28),
-
-            // ── Stats row ─────────────────────────────────────────────────────
-            Center(
-              child: _StatColumn(
-                value: '${_playlists.length}',
-                label: 'PLAYLISTS',
-              ),
-            ),
-
-            const SizedBox(height: 36),
-
-            // ── Playlists heading ─────────────────────────────────────────────
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Text(
-                'Playlists',
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            // ── Playlist rows ─────────────────────────────────────────────────
-            ..._playlists.map(
-              (playlist) => GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => PlaylistScreen(playlist: playlist),
-                    ),
-                  );
-                  _load();
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 8,
+            Expanded(
+              child: Builder(
+                builder: (context) => ListView(
+                  padding: EdgeInsets.only(
+                    bottom: MediaQuery.paddingOf(context).bottom + 24,
                   ),
-                  child: Row(
-                    children: [
-                      TrackThumbnail(
-                        size: 84,
-                        borderRadius: 8,
-                        assetPath: _playlistThumbnails[playlist.id],
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.gutter,
+                        8,
+                        AppSpacing.gutter,
+                        0,
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              playlist.name,
-                              style: const TextStyle(
-                                fontFamily: AppFonts.sans,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textPrimary,
-                              ),
+                      child: Row(
+                        children: [
+                          CircleThumbnail(size: 80, imagePath: _avatarPath),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _displayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.headlineLarge,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${_playlists.length} '
+                                  'playlist${_playlists.length == 1 ? '' : 's'}',
+                                  style: text.bodyLarge,
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 3),
-                            Text(
-                              '${playlist.trackCount} tracks · ${playlist.likes} likes',
-                              style: const TextStyle(
-                                fontFamily: AppFonts.sans,
-                                fontSize: 12,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.gutter,
+                        20,
+                        AppSpacing.gutter,
+                        28,
+                      ),
+                      child: OutlinedButton(
+                        onPressed: _openEditProfile,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(46),
                         ),
+                        child: const Text('Edit Profile'),
                       ),
-                      GestureDetector(
-                        onTap: () => _toggleLiked(playlist),
-                        child: Icon(
-                          playlist.liked
-                              ? Icons.favorite
-                              : Icons.favorite_border,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.gutter,
+                        0,
+                        AppSpacing.gutter,
+                        8,
+                      ),
+                      child: Text('Playlists', style: text.headlineMedium),
+                    ),
+                    if (_playlists.isEmpty)
+                      const EmptyState(
+                        icon: Icons.queue_music_rounded,
+                        title: 'No playlists yet',
+                        message: 'Playlists you make or sync show up here.',
+                      ),
+                    for (final playlist in _playlists)
+                      CollectionRow(
+                        key: ValueKey(playlist.id),
+                        leading: TrackThumbnail(
+                          size: 56,
+                          borderRadius: 8,
+                          assetPath: _playlistThumbnails[playlist.id],
+                        ),
+                        title: playlist.name,
+                        subtitle: [
+                          trackCountLabel(playlist.trackCount),
+                          if (playlist.likes > 0)
+                            '${playlist.likes} like${playlist.likes == 1 ? '' : 's'}',
+                        ].join(' · '),
+                        onTap: () => _open(PlaylistScreen(playlist: playlist)),
+                        trailing: NyxIconButton(
+                          icon: playlist.liked
+                              ? Icons.favorite_rounded
+                              : Icons.favorite_border_rounded,
+                          size: 20,
                           color: playlist.liked
                               ? AppColors.accent
                               : AppColors.textSecondary,
-                          size: 20,
+                          toggled: playlist.liked,
+                          tooltip: playlist.liked
+                              ? 'Remove ${playlist.name} from Your Library'
+                              : 'Add ${playlist.name} to Your Library',
+                          onPressed: () => _toggleLiked(playlist),
                         ),
                       ),
-                    ],
-                  ),
+                  ],
                 ),
               ),
             ),
           ],
         ),
       ),
-    );
-  }
-}
-
-class _StatColumn extends StatelessWidget {
-  final String value;
-  final String label;
-
-  const _StatColumn({required this.value, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: const TextStyle(
-            fontFamily: AppFonts.sans,
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: const TextStyle(
-            fontFamily: AppFonts.mono,
-            fontSize: 10,
-            letterSpacing: 1,
-            color: AppColors.accent,
-          ),
-        ),
-      ],
     );
   }
 }

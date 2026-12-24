@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/track.dart';
-import '../screens/track_view_screen.dart';
 import '../services/audio_player_service.dart';
+import 'player_route.dart';
 
 /// Standard tap behavior for a track row, shared by every track list in the
 /// app: if this exact track is already playing, open the full player;
@@ -18,9 +18,7 @@ void handleTrackTap(
   final svc = context.read<AudioPlayerService>();
   final track = tracks[index];
   if (svc.isPlaying && svc.currentTrack?.id == track.id) {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => TrackViewScreen(track: track)),
-    );
+    openPlayer(context, track);
     return;
   }
   svc.playQueue(tracks, index, isPersonalPlaylist: isPersonalPlaylist);

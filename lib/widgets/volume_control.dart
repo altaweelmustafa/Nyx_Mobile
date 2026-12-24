@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/audio_player_service.dart';
 import '../theme/app_theme.dart';
+import 'pressable.dart';
 
 /// Desktop volume slider with a mute-toggle icon. Used by DesktopPlayerBar
 /// and TrackViewScreen (desktop only) -- mobile relies on the OS volume
@@ -38,11 +39,14 @@ class _VolumeControlState extends State<VolumeControl> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        GestureDetector(
-          onTap: svc.toggleMute,
-          child: Icon(_iconFor(svc.volume), size: 18, color: widget.iconColor),
+        NyxIconButton(
+          icon: _iconFor(svc.volume),
+          tooltip: svc.volume <= 0 ? 'Unmute' : 'Mute',
+          size: 18,
+          targetSize: 36,
+          color: widget.iconColor,
+          onPressed: svc.toggleMute,
         ),
-        const SizedBox(width: 6),
         SizedBox(
           width: widget.sliderWidth,
           child: SliderTheme(
@@ -51,7 +55,7 @@ class _VolumeControlState extends State<VolumeControl> {
               activeTrackColor: widget.activeTrackColor,
               inactiveTrackColor: widget.inactiveTrackColor,
               thumbColor: widget.iconColor,
-              overlayColor: widget.activeTrackColor.withOpacity(0.15),
+              overlayColor: widget.activeTrackColor.withValues(alpha: 0.15),
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
               overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
             ),

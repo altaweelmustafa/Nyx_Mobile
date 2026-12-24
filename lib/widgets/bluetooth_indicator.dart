@@ -5,8 +5,7 @@ import '../theme/app_theme.dart';
 import 'marquee_text.dart';
 
 /// Shows the name + type icon of whatever Bluetooth audio device is
-/// currently connected, or a muted "No bluetooth device" label when
-/// nothing is. The label sits in a fixed-width box -- if a device name is
+/// currently connected, and nothing at all otherwise. The label sits in a fixed-width box -- if a device name is
 /// too long to fit, it auto-scrolls right to reveal the rest instead of
 /// just truncating.
 class BluetoothIndicator extends StatelessWidget {
@@ -28,25 +27,22 @@ class BluetoothIndicator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final device = context.watch<BluetoothRouteService>().currentDevice;
-    final connected = device != null;
-    final icon = device?.icon ?? Icons.bluetooth_disabled;
-    final label = device?.name ?? 'No bluetooth device';
-    final labelColor = connected ? color : AppColors.textSecondary;
+    if (device == null) return const SizedBox.shrink();
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: alignment,
       children: [
-        Icon(icon, size: iconSize, color: labelColor),
+        Icon(device.icon, size: iconSize, color: color),
         const SizedBox(width: 4),
         MarqueeText(
-          text: label,
+          text: device.name,
           width: nameWidth,
           style: TextStyle(
             fontFamily: AppFonts.mono,
             fontFamilyFallback: AppFonts.fallback,
             fontSize: fontSize,
-            color: labelColor,
+            color: color,
           ),
         ),
       ],

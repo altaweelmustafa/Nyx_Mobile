@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import '../config.dart';
 import '../theme/app_theme.dart';
-import '../widgets/app_scaffold.dart';
+import '../widgets/form_page.dart';
 import '../widgets/nyx_toast.dart';
+import '../widgets/page_top_bar.dart';
+import '../widgets/pressable.dart';
 import 'snack_screen.dart';
 import 'sync_screen.dart';
 
@@ -34,115 +36,56 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return AppScaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-          children: [
-            // ── App bar ────────────────────────────────────────────────────
-            Row(
-              children: [
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(
-                    Icons.arrow_back_ios_new,
-                    color: AppColors.textPrimary,
-                    size: 20,
-                  ),
-                ),
-                const Padding(
-                  padding: EdgeInsets.only(left: 4),
-                  child: Text(
-                    'Settings',
-                    style: TextStyle(
-                      fontFamily: AppFonts.sans,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 12),
-
-            const _SectionLabel('LIBRARY'),
-            _SettingsRow(
-              icon: Icons.sync,
-              title: 'Sync Library',
-              subtitle: 'Server URL & catalog sync',
-              onTap: () => Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const SyncScreen())),
-            ),
-
-            const SizedBox(height: 24),
-            const _SectionLabel('CONNECTIONS'),
-            _SettingsRow(
-              icon: Icons.link,
-              title: 'Snack',
-              subtitle: 'Show what you\'re listening to on your profile',
-              onTap: () => Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => const SnackScreen())),
-            ),
-
-            const SizedBox(height: 24),
-            const _SectionLabel('STORAGE'),
-            _SettingsRow(
-              icon: Icons.delete_sweep_outlined,
-              title: 'Clear Image Cache',
-              subtitle: 'Frees space used by cached album art',
-              onTap: _clearingCache ? null : _clearImageCache,
-              trailing: _clearingCache
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.accent,
-                      ),
-                    )
-                  : null,
-            ),
-
-            const SizedBox(height: 24),
-            const _SectionLabel('ABOUT'),
-            const _SettingsRow(
-              icon: Icons.info_outline,
-              title: 'Nyx',
-              subtitle: 'Version $kAppVersion',
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Shared row/section widgets ─────────────────────────────────────────────
-
-class _SectionLabel extends StatelessWidget {
-  final String text;
-
-  const _SectionLabel(this.text);
+  void _open(Widget screen) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontFamily: AppFonts.mono,
-          fontSize: 11,
-          letterSpacing: 1.2,
-          color: AppColors.textSecondary,
+    return FormPage(
+      title: 'Settings',
+      children: [
+        const FieldLabel('Library'),
+        _SettingsRow(
+          icon: Icons.sync_rounded,
+          title: 'Sync Library',
+          subtitle: 'Server address and catalog sync',
+          onTap: () => _open(const SyncScreen()),
         ),
-      ),
+        const SizedBox(height: 24),
+        const FieldLabel('Connections'),
+        _SettingsRow(
+          icon: Icons.link_rounded,
+          title: 'Snack',
+          subtitle: 'Show what you\'re listening to on your profile',
+          onTap: () => _open(const SnackScreen()),
+        ),
+        const SizedBox(height: 24),
+        const FieldLabel('Storage'),
+        _SettingsRow(
+          icon: Icons.delete_sweep_outlined,
+          title: 'Clear Image Cache',
+          subtitle: 'Frees space used by cached album art',
+          onTap: _clearingCache ? null : _clearImageCache,
+          trailing: _clearingCache
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.accent,
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
+        const SizedBox(height: 24),
+        const FieldLabel('About'),
+        const _SettingsRow(
+          icon: Icons.info_outline_rounded,
+          title: 'Nyx',
+          subtitle: 'Version $kAppVersion',
+          trailing: SizedBox.shrink(),
+        ),
+      ],
     );
   }
 }
@@ -150,60 +93,59 @@ class _SectionLabel extends StatelessWidget {
 class _SettingsRow extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String? subtitle;
+  final String subtitle;
   final VoidCallback? onTap;
+
+  /// Defaults to a chevron, for rows that open another screen.
   final Widget? trailing;
 
   const _SettingsRow({
     required this.icon,
     required this.title,
-    this.subtitle,
+    required this.subtitle,
     this.onTap,
     this.trailing,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-        child: Row(
-          children: [
-            Icon(icon, color: AppColors.textSecondary, size: 22),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontFamily: AppFonts.sans,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle!,
-                      style: const TextStyle(
-                        fontFamily: AppFonts.sans,
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (trailing != null) trailing!,
-          ],
-        ),
+    final text = Theme.of(context).textTheme;
+    final row = Container(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
       ),
+      child: Row(
+        children: [
+          Icon(icon, color: AppColors.textSecondary, size: 22),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: text.titleMedium),
+                const SizedBox(height: 2),
+                Text(subtitle, style: text.bodyMedium),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          trailing ??
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.textSecondary,
+                size: 22,
+              ),
+        ],
+      ),
+    );
+    if (onTap == null) return row;
+    return Pressable(
+      onTap: onTap,
+      borderRadius: 14,
+      pressedScale: 0.985,
+      child: row,
     );
   }
 }

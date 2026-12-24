@@ -4,9 +4,13 @@ import '../models/track.dart';
 import '../repositories/playlist_repository.dart';
 import '../repositories/track_repository.dart';
 import '../services/playlist_sync_service.dart';
-import '../theme/app_theme.dart';
+import '../utils/artist_names.dart';
+import '../screens/artist_screen.dart';
+import 'confirm_dialog.dart';
+import 'empty_state.dart';
 import 'nyx_toast.dart';
 import 'options_sheet.dart';
+import 'track_thumbnail.dart';
 
 /// Lets the user pick one of their playlists to add [track] to, then shows
 /// a confirmation toast. Shared by every "..." song menu in the app.
@@ -22,61 +26,25 @@ Future<void> addTrackToPlaylist(
       .toList();
   if (!context.mounted) return;
 
-  final selected = await showModalBottomSheet<Playlist>(
-    context: context,
-    backgroundColor: AppColors.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
-    builder: (sheetContext) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 20, 20, 8),
-            child: Text(
-              'Add to Playlist',
-              style: TextStyle(
-                fontFamily: AppFonts.sans,
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
-            ),
+  final selected = await showNyxSheet<Playlist>(
+    context,
+    title: 'Add to Playlist',
+    subtitle: track.title,
+    children: (sheetContext) => [
+      if (playlists.isEmpty)
+        const EmptyState(
+          icon: Icons.queue_music_rounded,
+          title: 'No playlists yet',
+          message: 'Create one from Your Library, then add songs to it.',
+        )
+      else
+        for (final p in playlists)
+          SheetTile(
+            icon: Icons.queue_music_rounded,
+            label: p.name,
+            onTap: () => Navigator.of(sheetContext).pop(p),
           ),
-          if (playlists.isEmpty)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 4, 20, 24),
-              child: Text(
-                'No playlists yet.',
-                style: TextStyle(
-                  fontFamily: AppFonts.sans,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            )
-          else
-            ...playlists.map(
-              (p) => ListTile(
-                leading: const Icon(
-                  Icons.queue_music,
-                  color: AppColors.textSecondary,
-                ),
-                title: Text(
-                  p.name,
-                  style: const TextStyle(
-                    fontFamily: AppFonts.sans,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                onTap: () => Navigator.of(sheetContext).pop(p),
-              ),
-            ),
-          const SizedBox(height: 12),
-        ],
-      ),
-    ),
+    ],
   );
 
   if (selected == null || !context.mounted) return;
@@ -108,10 +76,18 @@ Future<void> showSongOptionsSheet(
   // locked (artist-sourced) playlist, whose track list can't be edited.
   String? removeLabel,
   VoidCallback? onRemove,
+  // Set when removing deletes the song itself, so it asks first. Taking a
+  // song off a list is easy to redo and doesn't.
+  bool confirmRemove = false,
+  // The artist whose page this sheet was opened from, left out of the
+  // "Go to" options.
+  String? currentArtist,
 }) {
   return showOptionsSheet(
     context,
     title: track.title,
+    subtitle: track.artist,
+    leading: TrackThumbnail(size: 48, assetPath: track.thumbnailPath),
     options: [
       SheetOption(
         icon: liked ? Icons.favorite : Icons.favorite_border,
@@ -133,12 +109,35 @@ Future<void> showSongOptionsSheet(
         label: 'Add to Playlist',
         onTap: () => addTrackToPlaylist(context, track, playlistRepo),
       ),
+      for (final artist in splitArtists(track.artist))
+        if (artist != currentArtist)
+          SheetOption(
+            icon: Icons.person_outline_rounded,
+            label: 'Go to $artist',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => ArtistScreen(
+                  artist: artist,
+                  thumbnailPath: track.thumbnailPath,
+                ),
+              ),
+            ),
+          ),
       if (removeLabel != null && onRemove != null)
         SheetOption(
           icon: Icons.remove_circle_outline,
           label: removeLabel,
           destructive: true,
-          onTap: () {
+          onTap: () async {
+            if (confirmRemove &&
+                !await confirmDestructive(
+                  context,
+                  title: '$removeLabel?',
+                  message: '"${track.title}" will be permanently deleted.',
+                  action: 'Delete Song',
+                )) {
+              return;
+            }
             onRemove();
             if (!context.mounted) return;
             NyxToast.show(

@@ -4,14 +4,16 @@ import '../repositories/profile_repository.dart';
 import '../theme/app_theme.dart';
 import '../services/audio_player_service.dart';
 import '../services/catalog_sync_service.dart';
+import '../widgets/app_scaffold.dart';
 import '../widgets/desktop_player_bar.dart';
 import '../widgets/mini_player.dart';
 import '../widgets/home_mini_player.dart';
+import '../widgets/player_route.dart';
+import '../widgets/pressable.dart';
 import 'home_screen.dart';
 import 'library_screen.dart';
 import 'search_screen.dart';
 import 'profile_screen.dart';
-import 'track_view_screen.dart';
 
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
@@ -46,32 +48,15 @@ class _ShellScreenState extends State<ShellScreen> {
     }
   }
 
- void _openPlayer() {
+  void _openPlayer() {
     final track = context.read<AudioPlayerService>().currentTrack;
-    if (track == null) return;
-    Navigator.of(context).push(
-      PageRouteBuilder(
-        transitionDuration: const Duration(milliseconds: 320),
-        reverseTransitionDuration: const Duration(milliseconds: 260),
-        pageBuilder: (_, __, ___) => TrackViewScreen(track: track),
-        transitionsBuilder: (_, animation, __, child) {
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
-          );
-          return FadeTransition(
-            opacity: curved,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, 0.05),
-                end: Offset.zero,
-              ).animate(curved),
-              child: child,
-            ),
-          );
-        },
-      ),
-    );
+    if (track != null) openPlayer(context, track);
+  }
+
+  void _selectTab(int index) {
+    // Tabs stay alive in the background, so drop Search's keyboard.
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _currentIndex = index);
   }
 
   void _openProfile() {
@@ -82,6 +67,9 @@ class _ShellScreenState extends State<ShellScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // All tabs stay mounted, so each keeps its scroll position and search.
+    final tabs = IndexedStack(index: _currentIndex, children: _screens);
+
     if (context.isDesktop) {
       // Sidebar nav + a full-width player bar pinned under the content,
       // instead of the phone's bottom tab bar + floating mini player.
@@ -94,10 +82,10 @@ class _ShellScreenState extends State<ShellScreen> {
                 children: [
                   _Sidebar(
                     currentIndex: _currentIndex,
-                    onTap: (i) => setState(() => _currentIndex = i),
+                    onTap: _selectTab,
                     onProfileTap: _openProfile,
                   ),
-                  Expanded(child: _screens[_currentIndex]),
+                  Expanded(child: tabs),
                 ],
               ),
             ),
@@ -119,34 +107,26 @@ class _ShellScreenState extends State<ShellScreen> {
       },
       child: Scaffold(
         backgroundColor: AppColors.background,
-        body: Stack(
-          children: [
-            // ── Page content ──────────────────────────────────────────────
-            _screens[_currentIndex],
-
-            // ── Mini player + bottom nav ─────────────────────────────────
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Home tab → full PDF-style card
-                  // All other tabs → compact pill player
-                  if (_currentIndex == 0)
-                    HomeMiniPlayer(onTap: _openPlayer)
-                  else
-                    MiniPlayer(onTap: _openPlayer),
-                  _BottomNav(
-                    currentIndex: _currentIndex,
-                    onTap: (i) => setState(() => _currentIndex = i),
-                    onProfileTap: _openProfile,
-                  ),
-                ],
+        // Lists run under the dock and get its height as bottom padding.
+        extendBody: true,
+        body: tabs,
+        bottomNavigationBar: DockFade(
+          solidHeight: _BottomNav.height + context.dockedBottomInset,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Home gets the full card, other tabs the compact player.
+              if (_currentIndex == 0 && HomeMiniPlayer.fits(context))
+                HomeMiniPlayer(onTap: _openPlayer)
+              else
+                MiniPlayer(onTap: _openPlayer),
+              _BottomNav(
+                currentIndex: _currentIndex,
+                onTap: _selectTab,
+                onProfileTap: _openProfile,
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -193,26 +173,26 @@ class _Sidebar extends StatelessWidget {
           ),
           const SizedBox(height: 32),
           _SidebarItem(
-            icon: Icons.home,
+            icon: Icons.home_rounded,
             label: 'Home',
             isSelected: currentIndex == 0,
             onTap: () => onTap(0),
           ),
           _SidebarItem(
-            icon: Icons.library_books_outlined,
+            icon: Icons.library_music_outlined,
             label: 'Library',
             isSelected: currentIndex == 1,
             onTap: () => onTap(1),
           ),
           _SidebarItem(
-            icon: Icons.search,
+            icon: Icons.search_rounded,
             label: 'Search',
             isSelected: currentIndex == 2,
             onTap: () => onTap(2),
           ),
           const Spacer(),
           _SidebarItem(
-            icon: Icons.person,
+            icon: Icons.person_outline_rounded,
             label: 'Profile',
             isSelected: false,
             onTap: onProfileTap,
@@ -241,14 +221,18 @@ class _SidebarItem extends StatelessWidget {
     final color = isSelected ? AppColors.textPrimary : AppColors.textSecondary;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Material(
-        color: isSelected ? AppColors.surfaceHigh : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
+      child: Semantics(
+        selected: isSelected,
+        child: Pressable(
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          borderRadius: 10,
+          pressedScale: 0.985,
+          child: Container(
+            decoration: BoxDecoration(
+              color: isSelected ? AppColors.surfaceHigh : null,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            padding: const EdgeInsets.all(12),
             child: Row(
               children: [
                 Icon(icon, size: 22, color: color),
@@ -259,7 +243,7 @@ class _SidebarItem extends StatelessWidget {
                     fontFamily: AppFonts.sans,
                     fontFamilyFallback: AppFonts.fallback,
                     fontSize: 14,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                    fontWeight: FontWeight.w500,
                     color: color,
                   ),
                 ),
@@ -275,6 +259,8 @@ class _SidebarItem extends StatelessWidget {
 // ── Bottom navigation bar ──────────────────────────────────────────────────────
 
 class _BottomNav extends StatelessWidget {
+  static const height = 58.0;
+
   final int currentIndex;
   final ValueChanged<int> onTap;
   final VoidCallback onProfileTap;
@@ -287,52 +273,37 @@ class _BottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: AppColors.background,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(8, 0, 8, context.dockedBottomInset),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          // Home
           _NavItem(
-            icon: Icons.home,
+            icon: Icons.home_outlined,
+            selectedIcon: Icons.home_rounded,
+            label: 'Home',
             isSelected: currentIndex == 0,
             onTap: () => onTap(0),
           ),
-          // Library
           _NavItem(
-            icon: Icons.library_books_outlined,
+            icon: Icons.library_music_outlined,
+            selectedIcon: Icons.library_music_rounded,
+            label: 'Library',
             isSelected: currentIndex == 1,
             onTap: () => onTap(1),
           ),
-          // Search
           _NavItem(
-            icon: Icons.search,
+            icon: Icons.search_rounded,
+            selectedIcon: Icons.search_rounded,
+            label: 'Search',
             isSelected: currentIndex == 2,
             onTap: () => onTap(2),
           ),
-          // Profile avatar
-          GestureDetector(
+          _NavItem(
+            icon: Icons.person_outline_rounded,
+            selectedIcon: Icons.person_rounded,
+            label: 'Profile',
+            isSelected: false,
             onTap: onProfileTap,
-            child: Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: AppColors.surfaceHigh,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: currentIndex == 3
-                      ? AppColors.accent
-                      : Colors.transparent,
-                  width: 1.5,
-                ),
-              ),
-              child: const Icon(
-                Icons.person,
-                color: AppColors.textSecondary,
-                size: 18,
-              ),
-            ),
           ),
         ],
       ),
@@ -342,31 +313,54 @@ class _BottomNav extends StatelessWidget {
 
 class _NavItem extends StatelessWidget {
   final IconData icon;
+  final IconData selectedIcon;
+  final String label;
   final bool isSelected;
   final VoidCallback onTap;
 
   const _NavItem({
     required this.icon,
+    required this.selectedIcon,
+    required this.label,
     required this.isSelected,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final color = isSelected ? AppColors.textPrimary : AppColors.textSecondary;
-    return GestureDetector(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: AnimatedScale(
-          scale: isSelected ? 1.15 : 1.0,
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-          child: TweenAnimationBuilder<Color?>(
-            tween: ColorTween(end: color),
-            duration: const Duration(milliseconds: 200),
-            builder: (context, animatedColor, child) =>
-                Icon(icon, color: animatedColor, size: 26),
+    final color = isSelected ? AppColors.accent : AppColors.textSecondary;
+    return Expanded(
+      child: Semantics(
+        selected: isSelected,
+        child: Pressable(
+          onTap: onTap,
+          child: SizedBox(
+            height: _BottomNav.height,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  isSelected ? selectedIcon : icon,
+                  size: 26,
+                  color: color,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  // The bar has a fixed height; huge text would overflow it.
+                  textScaler: MediaQuery.textScalerOf(
+                    context,
+                  ).clamp(maxScaleFactor: 1.2),
+                  style: TextStyle(
+                    fontFamily: AppFonts.sans,
+                    fontFamilyFallback: AppFonts.fallback,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: color,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

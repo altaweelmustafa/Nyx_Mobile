@@ -12,7 +12,6 @@ import 'platform_init_io.dart'
 import 'theme/app_theme.dart';
 import 'models/track.dart';
 import 'screens/start_screen.dart';
-import 'screens/track_view_screen.dart';
 import 'services/audio_player_service.dart';
 import 'services/bluetooth_route_service.dart';
 import 'services/deep_link_service.dart';
@@ -23,15 +22,14 @@ import 'services/library_service.dart';
 import 'services/nyx_audio_handler.dart';
 import 'widgets/custom_title_bar.dart';
 import 'widgets/desktop_shortcuts.dart';
+import 'widgets/player_route.dart';
 
 /// Lets DeepLinkService (and StartScreen, for the cold-start link) push a
 /// screen without needing a BuildContext of their own.
 final navigatorKey = GlobalKey<NavigatorState>();
 
 void pushSharedTrack(Track track) {
-  navigatorKey.currentState?.push(
-    MaterialPageRoute(builder: (_) => TrackViewScreen(track: track)),
-  );
+  navigatorKey.currentState?.push(playerRoute(track));
 }
 
 /// window_manager only has real desktop implementations on these three --

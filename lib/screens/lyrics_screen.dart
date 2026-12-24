@@ -7,6 +7,8 @@ import '../services/lyrics_service.dart';
 import '../services/audio_player_service.dart';
 import '../widgets/app_scaffold.dart';
 import '../widgets/artist_label.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/page_top_bar.dart';
 import '../widgets/track_thumbnail.dart';
 
 class LyricsScreen extends StatefulWidget {
@@ -65,9 +67,11 @@ class _LyricsScreenState extends State<LyricsScreen> {
     if (ctx == null) return;
     Scrollable.ensureVisible(
       ctx,
-      alignment: 0.4, // keep active line at ~40% from top
-      duration: const Duration(milliseconds: 350),
-      curve: Curves.easeInOut,
+      alignment: 0.3, // keep active line at ~30% from top
+      duration: context.reduceMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 350),
+      curve: AppMotion.easeOut,
     );
   }
 
@@ -93,74 +97,49 @@ class _LyricsScreenState extends State<LyricsScreen> {
           ),
         ),
         child: SafeArea(
+          bottom: false,
           child: Column(
             children: [
-              // ── Top bar ──────────────────────────────────────────────────────
+              const PageTopBar(title: 'Lyrics'),
+
+              // ── Track ────────────────────────────────────────────────────────
               Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.gutter,
+                  4,
+                  AppSpacing.gutter,
+                  12,
+                ),
                 child: Row(
                   children: [
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(
-                        Icons.arrow_back_ios_new,
-                        color: AppColors.textPrimary,
-                        size: 20,
+                    TrackThumbnail(
+                      size: 48,
+                      assetPath: widget.track.thumbnailPath,
+                      borderRadius: 6,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.track.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 2),
+                          ArtistLabel(
+                            artist: widget.track.artist,
+                            thumbnailPath: widget.track.thumbnailPath,
+                            style: Theme.of(context).textTheme.bodyMedium!,
+                          ),
+                        ],
                       ),
                     ),
-                    const Expanded(
-                      child: Text(
-                        'Lyrics',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: AppFonts.sans,
-                          fontFamilyFallback: AppFonts.fallback,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 48),
                   ],
                 ),
               ),
-
-              const SizedBox(height: 20),
-
-              // ── Album art ────────────────────────────────────────────────────
-              TrackThumbnail(
-                size: 80,
-                assetPath: widget.track.thumbnailPath,
-                borderRadius: 8,
-              ),
-
-              const SizedBox(height: 8),
-
-              // ── Track title + artist ─────────────────────────────────────────
-              Text(
-                widget.track.title,
-                style: const TextStyle(
-                  fontFamily: AppFonts.sans,
-                  fontFamilyFallback: AppFonts.fallback,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 2),
-              ArtistLabel(
-                artist: widget.track.artist,
-                thumbnailPath: widget.track.thumbnailPath,
-                style: const TextStyle(
-                  fontFamily: AppFonts.sans,
-                  fontFamilyFallback: AppFonts.fallback,
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-
-              const SizedBox(height: 24),
 
               // ── Lyrics ───────────────────────────────────────────────────────
               Expanded(
@@ -179,51 +158,27 @@ class _LyricsScreenState extends State<LyricsScreen> {
                           }
                           return false;
                         },
-                        child: ListView.builder(
-                          controller: _scrollController,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 28,
-                            vertical: 20,
-                          ),
-                          itemCount: _lines.length,
-                          itemBuilder: (context, i) {
-                            final isActive = i == _activeIndex;
-                            return GestureDetector(
-                              key: _keys[i],
-                              onTap: () {
-                                // Tap a line to seek there
-                                final ms = _lines[i].timestamp.inMilliseconds;
-                                final total = svc.duration.inMilliseconds;
-                                if (total > 0) svc.seekToFraction(ms / total);
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 10,
-                                ),
-                                child: AnimatedDefaultTextStyle(
-                                  duration: const Duration(milliseconds: 200),
-                                  style: TextStyle(
-                                    fontFamily: AppFonts.sans,
-                                    fontFamilyFallback: AppFonts.fallback,
-                                    fontSize: isActive ? 18 : 14,
-                                    fontWeight: isActive
-                                        ? FontWeight.w700
-                                        : FontWeight.w400,
-                                    color: isActive
-                                        ? Colors.white
-                                        : AppColors.textPrimary.withOpacity(
-                                            0.45,
-                                          ),
-                                    height: 1.5,
-                                  ),
-                                  child: Text(
-                                    _lines[i].text,
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ),
+                        child: _fadeEdges(
+                          // Not a lazy list: auto-scroll needs every line laid
+                          // out to find one that's off screen.
+                          Builder(
+                            builder: (context) => SingleChildScrollView(
+                              controller: _scrollController,
+                              padding: EdgeInsets.fromLTRB(
+                                AppSpacing.gutter,
+                                24,
+                                AppSpacing.gutter,
+                                MediaQuery.paddingOf(context).bottom + 120,
                               ),
-                            );
-                          },
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  for (var i = 0; i < _lines.length; i++)
+                                    _line(context, svc, i),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
                       ),
               ),
@@ -234,38 +189,57 @@ class _LyricsScreenState extends State<LyricsScreen> {
     );
   }
 
-  Widget _emptyState(String? path, bool isLoading) {
-    if (path != null && isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.accent),
-      );
-    }
+  Widget _fadeEdges(Widget child) => ShaderMask(
+    shaderCallback: (rect) => LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: const [Color(0x00000000), Color(0xFF000000)],
+      stops: [0, 24 / rect.height],
+    ).createShader(rect),
+    blendMode: BlendMode.dstIn,
+    child: child,
+  );
 
-    final message = path == null
-        ? 'No lyrics available'
-        : "Couldn't load synced lyrics for this track";
-
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.lyrics_outlined,
-            color: AppColors.textSecondary,
-            size: 48,
+  /// One size and weight for every line, so becoming active only changes
+  /// color -- growing the text re-wrapped lines and shoved the rest around.
+  Widget _line(BuildContext context, AudioPlayerService svc, int i) {
+    final isActive = i == _activeIndex;
+    return GestureDetector(
+      key: _keys[i],
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        // Tap a line to seek there
+        final ms = _lines[i].timestamp.inMilliseconds;
+        final total = svc.duration.inMilliseconds;
+        if (total > 0) svc.seekToFraction(ms / total);
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: AnimatedDefaultTextStyle(
+          duration: AppMotion.exit,
+          style: TextStyle(
+            fontFamily: AppFonts.sans,
+            fontFamilyFallback: AppFonts.fallback,
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            height: 1.35,
+            color: isActive ? Colors.white : const Color(0x8CFFFFFF),
           ),
-          const SizedBox(height: 12),
-          Text(
-            message,
-            style: const TextStyle(
-              fontFamily: AppFonts.sans,
-              fontFamilyFallback: AppFonts.fallback,
-              fontSize: 14,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
+          child: Text(_lines[i].text),
+        ),
       ),
+    );
+  }
+
+  Widget _emptyState(String? path, bool isLoading) {
+    if (path != null && isLoading) return const PageLoading();
+
+    return EmptyState(
+      icon: Icons.lyrics_outlined,
+      title: path == null ? 'No lyrics for this song' : 'Couldn\'t load lyrics',
+      message: path == null
+          ? null
+          : 'Check that Tailscale is connected, then open lyrics again.',
     );
   }
 }

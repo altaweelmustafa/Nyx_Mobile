@@ -7,11 +7,15 @@ class TrackThumbnail extends StatelessWidget {
   final double size;
   final double borderRadius;
 
+  /// Dims the art behind a level-meter glyph.
+  final bool nowPlaying;
+
   const TrackThumbnail({
     super.key,
     required this.size,
     this.assetPath,
     this.borderRadius = 6,
+    this.nowPlaying = false,
   });
 
   @override
@@ -37,7 +41,25 @@ class TrackThumbnail extends StatelessWidget {
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(borderRadius),
-      child: SizedBox(width: size, height: size, child: image),
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: nowPlaying
+            ? Stack(
+                fit: StackFit.expand,
+                children: [
+                  image,
+                  const ColoredBox(color: Color(0x99000000)),
+                  const Icon(
+                    Icons.graphic_eq_rounded,
+                    color: AppColors.accent,
+                    size: 24,
+                    semanticLabel: 'Now playing',
+                  ),
+                ],
+              )
+            : image,
+      ),
     );
   }
 
@@ -46,7 +68,7 @@ class TrackThumbnail extends StatelessWidget {
         child: Center(
           child: Icon(
             Icons.music_note,
-            color: AppColors.background.withOpacity(0.4),
+            color: const Color(0x40FFFFFF),
             // Icon.size is a literal font size, not a layout constraint --
             // unlike the SizedBox above, it isn't clamped by the parent, so
             // size * 0.4 would hand text layout an infinite fontSize

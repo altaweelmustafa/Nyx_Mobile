@@ -1,18 +1,26 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/artwork_color_service.dart';
 import '../theme/app_theme.dart';
 import '../services/audio_player_service.dart';
-import 'artist_label.dart';
 import 'bluetooth_indicator.dart';
 import 'loop_mode_button.dart';
+import 'pressable.dart';
+import 'swipe_up.dart';
+import 'track_thumbnail.dart';
 import 'waveform_scrubber.dart';
 
+/// Home's larger player card: the album art as a backdrop, with every
+/// transport control and a real scrubber.
 class HomeMiniPlayer extends StatefulWidget {
   final VoidCallback onTap;
 
   const HomeMiniPlayer({super.key, required this.onTap});
+
+  /// Short phones use the compact MiniPlayer instead -- there this card
+  /// would cover most of Home.
+  static bool fits(BuildContext context) =>
+      MediaQuery.sizeOf(context).height >= 700;
 
   @override
   State<HomeMiniPlayer> createState() => _HomeMiniPlayerState();
@@ -36,182 +44,153 @@ class _HomeMiniPlayerState extends State<HomeMiniPlayer> {
     final svc = context.watch<AudioPlayerService>();
     final track = svc.currentTrack;
 
-    if (track == null) return const SizedBox.shrink();
+    if (track == null) return const SizedBox(width: double.infinity);
 
     _maybeReloadColor(track.thumbnailPath);
+    final tint = _tint == null
+        ? Colors.black
+        : Color.lerp(_tint, Colors.black, 0.6)!;
 
-    return GestureDetector(
-      onTap: widget.onTap,
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          color: AppColors.surfaceHigh,
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(context).size.height * 0.20,
-            ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: SwipeUp(
+        onSwipe: widget.onTap,
+        child: Pressable(
+          onTap: widget.onTap,
+          semanticLabel: 'Open player',
+          borderRadius: 18,
+          pressedScale: 0.985,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
             child: Stack(
               children: [
-               if (track.thumbnailPath case final path?)
                 Positioned.fill(
                   child: Hero(
                     tag: 'track-art-${track.id}',
-                    child:
-                        path.startsWith('http://') || path.startsWith('https://')
-                        ? CachedNetworkImage(
-                            imageUrl: path,
-                            fit: BoxFit.cover,
-                            errorWidget: (_, __, ___) =>
-                                Container(color: AppColors.surfaceHigh),
-                          )
-                        : Image.asset(
-                            path,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
-                                Container(color: AppColors.surfaceHigh),
-                          ),
+                    child: TrackThumbnail(
+                      size: double.infinity,
+                      assetPath: track.thumbnailPath,
+                      borderRadius: 0,
+                    ),
                   ),
                 ),
                 Positioned.fill(
-                  child: Container(
+                  child: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          (_tint == null
-                                  ? Colors.black
-                                  : Color.lerp(_tint, Colors.black, 0.35)!)
-                              .withOpacity(0.4),
-                          Colors.black.withOpacity(0.8),
+                          tint.withValues(alpha: 0.72),
+                          Colors.black.withValues(alpha: 0.86),
                         ],
                       ),
                     ),
                   ),
                 ),
-
-                // Content now fills the card's full (fixed) height and
-                // spaces its two groups apart, instead of being wrapped
-                // in a scroll view that let it collapse to the top and
-                // leave dead space below.
-                Positioned.fill(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // ── Top group: identity ──────────────────────
-                        Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Image.asset(
-                                  'assets/icons/nyx_logo.png',
-                                  width: 22,
-                                  height: 22,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    track.title,
-                                    style: const TextStyle(
-                                      fontFamily: AppFonts.sans,
-                                      fontFamilyFallback: AppFonts.fallback,
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.white,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            ArtistLabel(
-                              artist: track.artist,
-                              thumbnailPath: track.thumbnailPath,
-                              style: TextStyle(
-                                fontFamily: AppFonts.mono,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              track.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: AppFonts.sans,
                                 fontFamilyFallback: AppFonts.fallback,
-                                fontSize: 12,
-                                color: Colors.white.withOpacity(0.7),
+                                fontSize: 17,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
                               ),
                             ),
-                            const SizedBox(height: 5),
-                            const BluetoothIndicator(
-                              iconSize: 12,
-                              fontSize: 11,
-                              nameWidth: 200,
+                          ),
+                          const SizedBox(width: 12),
+                          Image.asset(
+                            'assets/icons/nyx_logo.png',
+                            width: 20,
+                            height: 20,
+                            excludeFromSemantics: true,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              track.artist,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: AppFonts.sans,
+                                fontFamilyFallback: AppFonts.fallback,
+                                fontSize: 13,
+                                color: Color(0xCCFFFFFF),
+                              ),
                             ),
-                          ],
-                        ),
-
-                        // ── Bottom group: controls ────────────────────
-                        Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                              children: [
-                                _Btn(
-                                  icon: Icons.shuffle,
-                                  size: 18,
-                                  color: svc.isShuffle
-                                      ? AppColors.accent
-                                      : Colors.white,
-                                  onTap: svc.toggleShuffle,
-                                ),
-                                _Btn(
-                                  icon: Icons.skip_previous,
-                                  size: 23,
-                                  color: Colors.white,
-                                  onTap: svc.playPrevious,
-                                ),
-                                _Btn(
-                                  icon: svc.isPlaying
-                                      ? Icons.pause
-                                      : Icons.play_arrow,
-                                  size: 28,
-                                  color: Colors.white,
-                                  onTap: svc.togglePlayPause,
-                                ),
-                                _Btn(
-                                  icon: Icons.skip_next,
-                                  size: 23,
-                                  color: Colors.white,
-                                  onTap: svc.playNext,
-                                ),
-                                LoopModeButton(
-                                  loopMode: svc.loopMode,
-                                  onTap: svc.toggleRepeat,
-                                  size: 18,
-                                  inactiveColor: Colors.white,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            WaveformScrubber(
-                              progress: svc.progress,
-                              height: 20,
-                              activeColor: Colors.white,
-                              passiveColor: Colors.white.withOpacity(0.22),
-                              thumbColor: Colors.white,
-                              thumbRadius: 7,
-                              onChanged: (v) => svc.seekToFraction(v),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                          ),
+                          const BluetoothIndicator(nameWidth: 100),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          ShuffleButton(
+                            enabled: svc.isShuffle,
+                            onTap: svc.toggleShuffle,
+                            size: 20,
+                            inactiveColor: Colors.white,
+                          ),
+                          NyxIconButton(
+                            icon: Icons.skip_previous_rounded,
+                            tooltip: 'Previous',
+                            size: 30,
+                            color: Colors.white,
+                            onPressed: svc.playPrevious,
+                          ),
+                          NyxIconButton(
+                            icon: svc.isPlaying
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            tooltip: svc.isPlaying ? 'Pause' : 'Play',
+                            size: 38,
+                            color: Colors.white,
+                            loading: svc.isLoading,
+                            onPressed: svc.togglePlayPause,
+                          ),
+                          NyxIconButton(
+                            icon: Icons.skip_next_rounded,
+                            tooltip: 'Next',
+                            size: 30,
+                            color: Colors.white,
+                            onPressed: svc.playNext,
+                          ),
+                          LoopModeButton(
+                            loopMode: svc.loopMode,
+                            onTap: svc.toggleRepeat,
+                            size: 20,
+                            inactiveColor: Colors.white,
+                          ),
+                        ],
+                      ),
+                      WaveformScrubber(
+                        progress: svc.progress,
+                        height: 20,
+                        hitPadding: 8,
+                        activeColor: Colors.white,
+                        passiveColor: const Color(0x4DFFFFFF),
+                        thumbColor: Colors.white,
+                        thumbRadius: 6,
+                        onChanged: svc.seekToFraction,
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -221,29 +200,4 @@ class _HomeMiniPlayerState extends State<HomeMiniPlayer> {
       ),
     );
   }
-}
-
-class _Btn extends StatelessWidget {
-  final IconData icon;
-  final double size;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _Btn({
-    required this.icon,
-    required this.size,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTap: onTap,
-    child: AnimatedSwitcher(
-      duration: const Duration(milliseconds: 200),
-      transitionBuilder: (child, anim) =>
-          ScaleTransition(scale: anim, child: child),
-      child: Icon(icon, key: ValueKey(icon), color: color, size: size),
-    ),
-  );
 }

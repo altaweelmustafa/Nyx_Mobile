@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../models/playlist.dart';
+import 'pressable.dart';
 import 'track_thumbnail.dart';
 
 /// A square playlist cover built from up to 4 of its tracks' thumbnails,
@@ -20,7 +21,7 @@ class PlaylistDeckCard extends StatelessWidget {
     required this.playlist,
     required this.thumbnails,
     required this.onTap,
-    this.size = 130,
+    this.size = 140,
     this.showLabel = true,
   });
 
@@ -29,8 +30,7 @@ class PlaylistDeckCard extends StatelessWidget {
     final step = size * 0.046; // fan offset between stacked layers
     final layerSize = size - step * 3;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return Pressable(
       onTap: onTap,
       child: SizedBox(
         width: size,

@@ -3,22 +3,20 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../config.dart';
-import '../theme/app_theme.dart';
 import '../models/playlist.dart';
 import '../models/track.dart';
 import '../repositories/playlist_repository.dart';
 import '../repositories/track_repository.dart';
-import '../services/audio_player_service.dart';
 import '../services/library_service.dart';
 import '../services/playlist_sync_service.dart';
-import '../widgets/app_scaffold.dart';
-import '../widgets/artist_label.dart';
-import '../widgets/collection_header.dart';
+import '../widgets/collection_row.dart';
+import '../widgets/confirm_dialog.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/nyx_toast.dart';
 import '../widgets/options_sheet.dart';
+import '../widgets/pressable.dart';
 import '../widgets/song_actions.dart';
-import '../widgets/track_row_tap.dart';
-import '../widgets/track_thumbnail.dart';
+import '../widgets/track_collection_view.dart';
 
 class PlaylistScreen extends StatefulWidget {
   final Playlist playlist;
@@ -119,6 +117,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     showOptionsSheet(
       context,
       title: _name,
+      subtitle: trackCountLabel(_tracks.length),
       options: [
         SheetOption(
           icon: Icons.share_outlined,
@@ -170,37 +169,14 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
   }
 
   Future<void> _renamePlaylist() async {
-    final controller = TextEditingController(text: _name);
-    final newName = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const Text(
-          'Rename Playlist',
-          style: TextStyle(color: AppColors.textPrimary),
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          style: const TextStyle(color: AppColors.textPrimary),
-          decoration: const InputDecoration(border: OutlineInputBorder()),
-          onSubmitted: (v) => Navigator.of(dialogContext).pop(v.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () =>
-                Navigator.of(dialogContext).pop(controller.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
+    final newName = await askForName(
+      context,
+      title: 'Rename Playlist',
+      action: 'Save Name',
+      initial: _name,
     );
 
-    if (newName == null || newName.isEmpty || !mounted) return;
+    if (newName == null || !mounted) return;
     await _playlistRepo.rename(widget.playlist.id, newName);
     PlaylistSyncService.instance.pushRename(widget.playlist, newName);
     if (!mounted) return;
@@ -209,35 +185,17 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
   }
 
   Future<void> _deletePlaylist() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const Text(
-          'Delete Playlist?',
-          style: TextStyle(color: AppColors.textPrimary),
-        ),
-        content: Text(
-          '"$_name" will be permanently deleted.',
-          style: const TextStyle(color: AppColors.textSecondary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text(
-              'Delete',
-              style: TextStyle(color: Colors.redAccent),
-            ),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDestructive(
+      context,
+      title: 'Delete Playlist?',
+      message: widget.playlist.isShared
+          ? '"$_name" will be permanently deleted on every device it\'s '
+                'shared with. Its songs stay in Nyx.'
+          : '"$_name" will be permanently deleted. Its songs stay in Nyx.',
+      action: 'Delete Playlist',
     );
 
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     await _playlistRepo.delete(widget.playlist.id);
     PlaylistSyncService.instance.pushDelete(widget.playlist);
     if (!mounted) return;
@@ -247,131 +205,27 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final currentTrackId = context.watch<AudioPlayerService>().currentTrack?.id;
-
-    return AppScaffold(
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── App bar ────────────────────────────────────────────────────
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new,
-                      color: AppColors.textPrimary,
-                      size: 20,
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: _showOptions,
-                    icon: const Icon(
-                      Icons.more_horiz,
-                      color: AppColors.textPrimary,
-                      size: 24,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // ── Playlist header ──────────────────────────────────────────
-            CollectionHeader(
-              title: _name,
-              subtitle: _locked
-                  ? '${_tracks.length} TRACKS · SAVED FROM ARTIST'
-                  : '${_tracks.length} TRACKS',
-              thumbnailPath: widget.playlist.coverUrl ??
-                  (_tracks.isNotEmpty ? _tracks.first.thumbnailPath : null),
-              onPlayAll: _tracks.isEmpty
-                  ? null
-                  : () => handleTrackTap(context, _tracks, 0, isPersonalPlaylist: true),
-            ),
-
-            // ── Track list ─────────────────────────────────────────────────
-            Expanded(
-              child: _loading
-                  ? const Center(
-                      child: CircularProgressIndicator(color: AppColors.accent),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      itemCount: _tracks.length,
-                      itemBuilder: (context, i) {
-                        final track = _tracks[i];
-                        final isNowPlaying = track.id == currentTrackId;
-                        return GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => handleTrackTap(
-                            context,
-                            _tracks,
-                            i,
-                            isPersonalPlaylist: true,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            child: Row(
-                              children: [
-                                // Thumbnail
-                                TrackThumbnail(
-                                  size: 46,
-                                  assetPath: track.thumbnailPath,
-                                  borderRadius: 6,
-                                ),
-                                const SizedBox(width: 14),
-                                // Info
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        track.title,
-                                        style: TextStyle(
-                                          fontFamily: AppFonts.sans,
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w500,
-                                          color: isNowPlaying
-                                              ? AppColors.accent
-                                              : AppColors.textPrimary,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      ArtistLabel(
-                                        artist: track.artist,
-                                        thumbnailPath: track.thumbnailPath,
-                                        style: const TextStyle(
-                                          fontFamily: AppFonts.sans,
-                                          fontSize: 12,
-                                          color: AppColors.textSecondary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                // Song options
-                                GestureDetector(
-                                  onTap: () => _showSongOptions(i),
-                                  child: const Icon(
-                                    Icons.more_vert,
-                                    color: AppColors.textSecondary,
-                                    size: 20,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-            ),
-          ],
+    final count = trackCountLabel(_tracks.length);
+    return TrackCollectionView(
+      title: _name,
+      subtitle: _locked ? '$count · Saved from artist' : count,
+      thumbnailPath:
+          widget.playlist.coverUrl ??
+          (_tracks.isNotEmpty ? _tracks.first.thumbnailPath : null),
+      tracks: _tracks,
+      loading: _loading,
+      onOptions: _showSongOptions,
+      actions: [
+        NyxIconButton(
+          icon: Icons.more_horiz,
+          tooltip: 'Playlist options',
+          onPressed: _showOptions,
         ),
+      ],
+      empty: const EmptyState(
+        icon: Icons.queue_music_rounded,
+        title: 'This playlist is empty',
+        message: 'Open the menu next to any song and choose Add to Playlist.',
       ),
     );
   }
